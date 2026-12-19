@@ -1,0 +1,10 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h}"
+app=${APP_PATH:-build/PocketBar.app}
+identity=${SIGN_IDENTITY:-"Apple Development"}
+mkdir -p "$app/Contents/MacOS"
+cp Info.plist "$app/Contents/"
+swiftc -swift-version 5 -module-cache-path "$PWD/build/modules" -O Sources/*.swift -o "$app/Contents/MacOS/PocketBar"
+codesign --force --sign "$identity" "$app"
+codesign --verify --strict "$app"

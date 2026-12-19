@@ -1,0 +1,123 @@
+import Cocoa
+import ScreenCaptureKit
+
+struct Extra {
+  let element: AXUIElement
+  let name: String
+  let key: String
+  let rect: CGRect
+  var snapshot: NSImage?
+  var appIcon: NSImage?
+  var menuElement: AXUIElement?
+  var displayImage: NSImage {
+    if let snapshot { return snapshot }
+    let fallback =
+      (appIcon?.copy() as? NSImage) ?? NSImage(named: NSImage.applicationIconName)!.copy()
+      as! NSImage
+    fallback.size = NSSize(width: 20, height: 20)
+    return fallback
+  }
+  var x: CGFloat { rect.minX }
+  var width: CGFloat { min(130, max(34, (snapshot?.size.width ?? 24) + 8)) }
+
+  // Keep only individual crops in memory. Never request access while scanning.
+  static func crop(_ image: CGImage, in strip: CGRect, for rect: CGRect) -> NSImage? {
+    guard strip.contains(rect), !rect.isEmpty else { return nil }
+    let sx = CGFloat(image.width) / strip.width
+    let sy = CGFloat(image.height) / strip.height
+    let box = CGRect(
+      x: (rect.minX - strip.minX) * sx, y: (rect.minY - strip.minY) * sy,
+      width: rect.width * sx, height: rect.height * sy)
+    guard let pixels = image.cropping(to: box.integral) else { return nil }
+    let ratio = min(1, 22 / rect.height, 122 / rect.width)
+    return NSImage(
+      cgImage: pixels, size: NSSize(width: rect.width * ratio, height: rect.height * ratio))
+  }
+
+  static func capture(_ source: [Extra], screen: CGRect, completion: @escaping ([Extra]) -> Void) {
+    guard !source.isEmpty, CGPreflightScreenCaptureAccess() else {
+      completion(source)
+      return
+    }
+    let strip = source.reduce(CGRect.null) { $0.union($1.rect.intersection(screen)) }.integral
+    guard screen.contains(strip), strip.height <= 64 else {
+      completion(source)
+      return
+    }
+    SCScreenshotManager.captureImage(in: strip) { image, error in
+      DispatchQueue.main.async {
+        if let error { NSLog("PocketBar capture failed code=%ld", (error as NSError).code) }
+        var result = source
+        if let image {
+          for i in result.indices {
+            result[i].snapshot = crop(image, in: strip, for: result[i].rect.intersection(strip))
+          }
+        }
+        completion(result)
+      }
+    }
+  }
+
+  static func read(_ item: AXUIElement, _ attribute: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(item, attribute as CFString, &value) == .success else {
+      return nil
+    }
+    return value
+  }
+
+  // Capture the order before folding. Obscured items may keep stale positions.
+  static func scan(_ apps: [NSRunningApplication], before limit: CGFloat, screen: CGRect) -> [Extra]
+  {
+    var result = [Extra]()
+    for app in apps {
+      let root = AXUIElementCreateApplication(app.processIdentifier)
+      AXUIElementSetMessagingTimeout(root, 0.18)
+      guard let bar = read(root, "AXExtrasMenuBar"), CFGetTypeID(bar) == AXUIElementGetTypeID(),
+        let children = read(bar as! AXUIElement, "AXChildren") as? [AXUIElement]
+      else { continue }
+      var counts = [String: Int]()
+      for item in children {
+        let identifier = read(item, "AXIdentifier") as? String ?? ""
+        let ordinal = counts[identifier, default: 0]
+        counts[identifier] = ordinal + 1
+        guard let value = read(item, "AXPosition"), CFGetTypeID(value) == AXValueGetTypeID() else {
+          continue
+        }
+        var point = CGPoint.zero
+        guard AXValueGetValue(value as! AXValue, .cgPoint, &point),
+          point.x.isFinite, point.x < limit, point.x >= screen.minX,
+          abs(point.y - screen.minY) < 40
+        else { continue }
+        var size = CGSize.zero
+        guard let sizeValue = read(item, "AXSize"), CFGetTypeID(sizeValue) == AXValueGetTypeID(),
+          AXValueGetValue(sizeValue as! AXValue, .cgSize, &size),
+          size.width > 0, size.height > 0, size.height <= 64
+        else { continue }
+        let key =
+          (app.bundleIdentifier ?? app.executableURL?.path ?? String(app.processIdentifier))
+          + "/" + identifier + "/" + String(ordinal)
+        let name = app.localizedName ?? "메뉴"
+        let detail = ["AXTitle", "AXDescription", "AXHelp"].compactMap { read(item, $0) as? String }
+          .first { !$0.isEmpty && $0 != name }
+        result.append(
+          Extra(
+            element: item, name: name + (detail.map { " · " + $0 } ?? ""),
+            key: key, rect: CGRect(origin: point, size: size), appIcon: app.icon,
+            menuElement: menuChild(item)))
+      }
+    }
+    return result.sorted { $0.x < $1.x }
+  }
+
+  func open() -> Bool {
+    AXUIElementSetMessagingTimeout(element, 0.15)
+    let status = AXUIElementPerformAction(element, kAXPressAction as CFString)
+    if CommandLine.arguments.contains("--check") { print("status", status.rawValue) }
+    if status == .actionUnsupported {
+      let menu = AXUIElementPerformAction(element, kAXShowMenuAction as CFString)
+      return menu == .success || menu == .cannotComplete
+    }
+    return status == .success || status == .cannotComplete
+  }
+}
