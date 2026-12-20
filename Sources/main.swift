@@ -121,10 +121,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         systemSymbolName: scanning
           ? "hourglass" : (folded ? "chevron.down.circle.fill" : "chevron.up.circle"),
         accessibilityDescription: "PocketBar")
-      toggle.button?.toolTip = "PocketBar · 우클릭으로 옵션 열기"
+      toggle.button?.toolTip = L("toggle.tip")
     }
     marker.button?.title = folded ? "" : "│"
-    marker.button?.toolTip = folded ? nil : "⌘ 키를 누른 채 숨길 아이콘을 이 선 왼쪽으로 드래그하세요"
+    marker.button?.toolTip = folded ? nil : L("divider.tip")
     if folded && !revealing {
       resize()
     } else {
@@ -159,7 +159,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     preferences.orderOut(nil)
     panel.close()
     guard edge.maxX <= anchor.frame.minX + 1 else {
-      show("│ 선을 PocketBar 버튼 왼쪽으로 옮겨 주세요.")
+      show(L("divider.move"))
       return
     }
     let bounds = CGRect(
@@ -233,12 +233,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       collapseTimer?.invalidate()
       let menu = NSMenu()
       for (label, action) in [
-        ("설정", #selector(settings)),
+        (L("settings"), #selector(settings)),
         (
-          folded || scanning ? "모두 펼치기" : "왼쪽 아이콘 접기",
+          folded || scanning ? L("expand") : L("collapse.left"),
           folded || scanning ? #selector(expand) : #selector(fold)
         ),
-        ("PocketBar 종료", #selector(quit)),
+        (L("quit"), #selector(quit)),
       ] {
         menu.addItem(withTitle: label, action: action, keyEquivalent: "").target = self
       }
@@ -259,21 +259,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     } else if presenting || panel.isShown {
       dismissGroups()
     } else if !testing && !AXIsProcessTrusted() {
-      show("아이콘을 구분하려면 손쉬운 사용 권한이 필요해요.")
+      show(L("access.required"))
     } else {
       presentGroups()
     }
-  }
-
-  @objc func permission() {
-    panel.close()
-    if !preferences.isVisible { settings() }
-    if !AXIsProcessTrusted() {
-      let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-      _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-    }
-    NSWorkspace.shared.open(
-      URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
   }
 
   @objc func quit() { NSApp.terminate(nil) }
@@ -356,18 +345,18 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     if let message { label(message, heading: true) }
     if !folded {
       label("PocketBar", heading: true)
-      label("⌘ 키를 누른 채 숨길 아이콘을 │ 왼쪽으로 옮기세요.\n계속 보려는 아이콘은 원형 버튼 오른쪽에 두세요.")
+      label(L("setup"))
       if !AXIsProcessTrusted() {
-        label("별도 바에서 메뉴를 열려면 권한이 필요해요.\n권한 없이 펼치려면 ⌥ 키를 누른 채 클릭하세요.")
-        action("손쉬운 사용 설정 열기…", #selector(permission))
+        label(L("setup.access"))
+        action(L("access.info"), #selector(permission))
       }
-      label("원형 버튼을 눌러 접고, 우클릭으로 설정을 여세요.")
+      label(L("setup.button"))
     } else if !testing && !AXIsProcessTrusted() {
-      action("손쉬운 사용 설정 열기…", #selector(permission))
-      label("⌥ 클릭으로 모두 펼칠 수 있어요.")
+      action(L("access.info"), #selector(permission))
+      label(L("expand.tip"))
     } else if extras.isEmpty {
-      label("왼쪽에서 읽을 수 있는 아이콘이 없어요.")
-      label("원형 버튼을 우클릭해 아이콘 위치를 설정하세요.")
+      label(L("empty"))
+      label(L("empty.tip"))
     } else {
       let maxWidth = min(640, (button.window?.screen?.visibleFrame.width ?? 640) - 100)
       var used: CGFloat = 0
@@ -434,6 +423,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
           Extra(element: first.element, name: "Test 2", key: "second", rect: first.rect))
         self.showSettings()
         print("settings", self.preferences.frame)
+        print(
+          "locale", self.preferences.title, L("delay", 10), self.permissionMenu().items.map(\.title)
+        )
+        print("guide", PocketPermission.screen.explanation(granted: false).messageText)
         guard self.preferences.frame.width >= 480, self.preferences.frame.height > 130 else {
           exit(9)
         }

@@ -1,0 +1,47 @@
+# PocketBar 0.0.1
+
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
+
+PocketBar groups hidden icons on macOS 27. Click the round button to show some icons in the menu bar and others in a separate bar below it. PocketBar follows your macOS language preferences and supports Korean, English, Japanese, Simplified Chinese and Traditional Chinese.
+
+## Get started
+
+1. Open `build/PocketBar.app`. Right-click the round button and choose **Settings**. All original icons appear while you arrange them.
+2. Open **Permissions** at the bottom left. Select a permission to see why it’s needed. **Not Now** dismisses the guide without requesting access. **Open System Settings** takes you to the relevant controls. **Accessibility** lets PocketBar find icons and open menus. **Screen Recording** lets it show the actual menu bar icons. Relaunch if prompted by macOS.
+3. Hold ⌘ and drag icons you want to hide to the **left of │**. Keep permanent icons to the right of the round button. Leave the gap between the divider and button empty.
+4. The list updates automatically. Choose **Extra Bar** (the default) or **Menu Bar** for each icon. Changes save automatically.
+5. Choose **Collapse & Preview** to try the layout. Closing Settings restores the previous expansion state.
+
+## Everyday use
+
+- Click the button to collapse the original icons. Click again to show both groups. Menu bar icons appear from right to left and the extra bar fades in below. Overflow moves to the extra bar. Clicking during a group transition reverses it.
+- Clicking an icon or closing its menu keeps the groups open. Click the button, an empty area, the desktop or another app to dismiss them, even when **Auto-collapse** is off.
+- The timer pauses over the button, either bar or an open menu. A full countdown begins when you leave. In **Settings**, choose 5, 10 (default), 15, 30 or 60 seconds, or **Never**.
+- Standard menus open below the clicked icon. PocketBar forwards your selection to the original app. Custom or dynamic menus may differ. If a menu is unavailable, PocketBar invokes the original item. Apps position their own windows.
+- Option-click (⌥) or choose **Expand All** from the right-click menu to show the original icons with the same animation. You can then ⌘-drag them. This also works without Accessibility. Right-click to access settings, collapse or expand, or quit.
+
+## Privacy and limitations
+
+PocketBar takes snapshots of the menu bar when opening Settings, updating the list or collapsing icons. Expand and collapse again to refresh changed icons. A snapshot may include the background. Missing captures fall back to app icons. Hover for names. PocketBar captures the empty strip after collapse and may capture the area again during direct activation to mask system movement. It uses the system transition with Reduce Motion or without a background image. Images stay in memory and are never saved or transmitted. No audio is recorded.
+
+Two blank status items hide the left group without reordering the originals. Results vary by display layout and macOS version. Placement uses app identity, AXIdentifier and occurrence order. Identical items may swap settings when reordered. Fixed, offscreen or inaccessible items may be missing or fail to open.
+
+## Build and test
+
+Quit PocketBar first. On a Mac with Xcode, run
+
+```sh
+./build.sh
+build/PocketBar.app/Contents/MacOS/PocketBar --check
+zsh Tests/localizations.sh
+open build/PocketBar.app
+```
+
+Signing defaults to Apple Development. Set `SIGN_IDENTITY` to use another certificate. Keep the bundle ID and signing identity stable to preserve permissions. The self-check uses temporary items and synthetic images to test hiding, cropping, layout, AXPress and restoration. The localization test repeats it in all five locales.
+
+`zsh Tests/run.sh` requires at least one item in each group. It relaunches PocketBar, sends clicks and Esc, saves menu bar and settings screenshots to `build/ux-*.png`, then restores the regular build. The regular app does not run these UI tests.
+
+- `--menu-test` checks both bars with a temporary menu in another process.
+- `--menu-test --window` checks items that open windows.
+- `--hover-test` checks hover, timer reset and outside clicks with a two-second test interval.
+- `--refresh-test` checks automatic list updates.

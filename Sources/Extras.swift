@@ -97,7 +97,7 @@ struct Extra {
         let key =
           (app.bundleIdentifier ?? app.executableURL?.path ?? String(app.processIdentifier))
           + "/" + identifier + "/" + String(ordinal)
-        let name = app.localizedName ?? "메뉴"
+        let name = app.localizedName ?? L("menu")
         let detail = ["AXTitle", "AXDescription", "AXHelp"].compactMap { read(item, $0) as? String }
           .first { !$0.isEmpty && $0 != name }
         result.append(

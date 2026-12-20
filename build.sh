@@ -5,6 +5,8 @@ app=${APP_PATH:-build/PocketBar.app}
 identity=${SIGN_IDENTITY:-"Apple Development"}
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
+mkdir -p "$app/Contents/Resources"
+cp -R Resources/*.lproj "$app/Contents/Resources/"
 swiftc -swift-version 5 -module-cache-path "$PWD/build/modules" -O Sources/*.swift -o "$app/Contents/MacOS/PocketBar"
 codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"

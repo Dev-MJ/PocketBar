@@ -13,8 +13,8 @@ extension PocketBar {
     else { return }
     presenting = true
     button.image = NSImage(
-      systemSymbolName: "chevron.up.circle.fill", accessibilityDescription: "PocketBar 닫기")
-    button.toolTip = "PocketBar 접기"
+      systemSymbolName: "chevron.up.circle.fill", accessibilityDescription: L("close.bar"))
+    button.toolTip = L("collapse")
     if closingGroups {
       closingGroups = false
       transition.run(opening: true)
@@ -196,30 +196,6 @@ extension PocketBar {
     }
   }
 
-  func permissionMenu() -> NSMenu {
-    let menu = NSMenu()
-    for (name, allowed, action) in [
-      ("손쉬운 사용", AXIsProcessTrusted(), #selector(permission)),
-      ("화면 기록", CGPreflightScreenCaptureAccess(), #selector(screenAccess)),
-    ] {
-      let status = allowed ? "허용됨" : "권한 필요"
-      menu.addItem(withTitle: "\(name) (\(status))…", action: action, keyEquivalent: "").target =
-        self
-    }
-    return menu
-  }
-
-  @objc func showPermissions(_ sender: NSButton) {
-    permissionMenu().popUp(
-      positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY + 3), in: sender)
-  }
-
-  @objc func screenAccess() {
-    if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
-    NSWorkspace.shared.open(
-      URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
-  }
-
   @objc func setPlacement(_ sender: NSSegmentedControl) {
     guard extras.indices.contains(sender.tag) else { return }
     let key = extras[sender.tag].key
@@ -233,7 +209,7 @@ extension PocketBar {
     let oldList = w.contentView?.subviews.compactMap { $0 as? NSScrollView }.first
     let scrollOffset =
       oldList.map { max(0, ($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.maxY) } ?? 0
-    w.title = "PocketBar 설정"
+    w.title = L("settings.title")
     let root = NSStackView()
     root.orientation = .vertical
     root.alignment = .leading
@@ -245,8 +221,8 @@ extension PocketBar {
       label.textColor = heading ? .labelColor : .secondaryLabelColor
       root.addArrangedSubview(label)
     }
-    text("아이콘 표시 위치", heading: true)
-    text("⌘ 키를 누른 채 아이콘을 │ 왼쪽으로 옮기면 목록에 자동으로 추가됩니다.")
+    text(L("location"), heading: true)
+    text(L("location.tip"))
     accessTimer?.invalidate()
     if !AXIsProcessTrusted() && !testing {
       accessTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
@@ -259,15 +235,15 @@ extension PocketBar {
           self.settings()
         }
       }
-      text("아이콘 목록을 불러오려면 손쉬운 사용을 허용하세요.")
+      text(L("location.access"))
     } else if extras.isEmpty {
-      text("손쉬운 사용 허용됨")
-      text("아직 구분선 왼쪽에 표시할 아이콘이 없습니다.")
+      text(L("access.enabled"))
+      text(L("location.empty"))
     }
     if !CGPreflightScreenCaptureAccess() {
-      text("실제 아이콘은 화면 기록 권한이 필요합니다. 허용한 뒤 앱을 다시 여세요.")
+      text(L("location.capture"))
     } else if extras.contains(where: { $0.snapshot == nil }) {
-      text("캡처하지 못한 항목은 앱 아이콘으로 표시합니다.")
+      text(L("location.fallback"))
     }
     if !extras.isEmpty {
       let scroll = NSScrollView()
@@ -284,15 +260,17 @@ extension PocketBar {
         let name = NSTextField(labelWithString: item.name)
         name.lineBreakMode = .byTruncatingTail
         name.toolTip = item.name
-        name.frame = NSRect(x: 58, y: y + 11, width: 216, height: 21)
+        name.frame = NSRect(x: 58, y: y + 11, width: 0, height: 21)
         list.addSubview(name)
         let control = NSSegmentedControl(
-          labels: ["별도 바", "메뉴 막대"], trackingMode: .selectOne, target: self,
+          labels: [L("extra"), L("inline")], trackingMode: .selectOne, target: self,
           action: #selector(setPlacement(_:)))
         control.tag = i
         control.setAccessibilityLabel(item.name)
         control.selectedSegment = menuKeys.contains(item.key) ? 1 : 0
-        control.frame = NSRect(x: 280, y: y + 8, width: 168, height: 28)
+        let width = max(168, ceil(control.fittingSize.width))
+        control.frame = NSRect(x: 448 - width, y: CGFloat(y + 8), width: width, height: 28)
+        name.frame.size.width = control.frame.minX - name.frame.minX - 6
         list.addSubview(control)
       }
       scroll.documentView = list
@@ -302,10 +280,10 @@ extension PocketBar {
 
     }
     let timing = NSStackView()
-    timing.addArrangedSubview(NSTextField(labelWithString: "자동 접기"))
+    timing.addArrangedSubview(NSTextField(labelWithString: L("auto")))
     let interval = NSPopUpButton()
     for seconds in [5, 10, 15, 30, 60, 0] {
-      interval.addItem(withTitle: seconds == 0 ? "사용 안 함" : "\(seconds)초 후")
+      interval.addItem(withTitle: seconds == 0 ? L("never") : L("delay", seconds))
       interval.lastItem?.tag = seconds
     }
     interval.selectItem(withTag: collapseSeconds)
@@ -314,17 +292,18 @@ extension PocketBar {
     timing.addArrangedSubview(interval)
     root.addArrangedSubview(timing)
     let actions = NSStackView()
-    actions.widthAnchor.constraint(equalToConstant: 460).isActive = true
-    let permissions = NSButton(title: "권한 설정", target: self, action: #selector(showPermissions(_:)))
+    actions.widthAnchor.constraint(greaterThanOrEqualToConstant: 460).isActive = true
+    let permissions = NSButton(
+      title: L("permissions"), target: self, action: #selector(showPermissions(_:)))
     permissions.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
     permissions.imagePosition = .imageTrailing
     actions.addArrangedSubview(permissions)
     actions.addArrangedSubview(NSView())
-    let saved = NSTextField(labelWithString: "자동 저장")
+    let saved = NSTextField(labelWithString: L("saved"))
     saved.font = .systemFont(ofSize: 11)
     saved.textColor = .secondaryLabelColor
     actions.addArrangedSubview(saved)
-    let done = NSButton(title: "접고 미리보기", target: self, action: #selector(preview))
+    let done = NSButton(title: L("preview"), target: self, action: #selector(preview))
     done.keyEquivalent = "\r"
     actions.addArrangedSubview(done)
     root.addArrangedSubview(actions)

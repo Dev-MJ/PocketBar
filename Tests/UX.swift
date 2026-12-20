@@ -148,6 +148,26 @@ extension PocketBar {
           let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
           try? data.write(to: dir.appendingPathComponent("ux-settings.png"))
         }
+        for permission in PocketPermission.allCases {
+          let guide = permission.explanation(granted: false)
+          guard guide.buttons.last?.title == L("later") else { exit(37) }
+          presentPermissionGuide(guide) { exit(38) }
+          await wait(450)
+          guard preferences.attachedSheet === guide.window else { exit(39) }
+          let frame = guide.window.frame
+          let region = CGRect(
+            x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width,
+            height: frame.height)
+          if let image = try? await SCScreenshotManager.captureImage(in: region) {
+            let data = NSBitmapImageRep(cgImage: image).representation(
+              using: .png, properties: [:])!
+            try? data.write(to: dir.appendingPathComponent("ux-guide-\(permission).png"))
+          }
+          guide.buttons.last?.performClick(nil)
+          await wait(350)
+          guard preferences.attachedSheet == nil && preferences.isVisible else { exit(40) }
+          NSLog("UX deferred %@", permission.name)
+        }
         preferences.performClose(nil)
         await wait(1800)
         await shot("return")

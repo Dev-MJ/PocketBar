@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleIdentifier</key><string>local.mj.PocketBar</string>
 <key>CFBundleExecutable</key><string>PocketBar</string>
 <key>CFBundleName</key><string>PocketBar</string>
@@ -8,5 +9,5 @@
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>0.0.1</string>
 <key>LSUIElement</key><true/>
-<key>NSAccessibilityUsageDescription</key><string>선택한 메뉴 막대 항목을 찾아 별도 바에서 원래 메뉴를 엽니다.</string>
+<key>NSAccessibilityUsageDescription</key><string>PocketBar finds menu bar icons, opens their menus, and runs the commands you choose.</string>
 </dict></plist>
