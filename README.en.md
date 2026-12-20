@@ -2,13 +2,13 @@
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-PocketBar groups hidden icons on macOS 27. Click the round button to show some icons in the menu bar and others in a separate bar below it. PocketBar follows your macOS language preferences and supports Korean, English, Japanese, Simplified Chinese and Traditional Chinese.
+PocketBar groups hidden icons on macOS 27. Click the pocket button to show some icons in the menu bar and others in a separate bar below it. PocketBar follows your macOS language preferences and supports Korean, English, Japanese, Simplified Chinese and Traditional Chinese.
 
 ## Get started
 
-1. Open `build/PocketBar.app`. Right-click the round button and choose **Settings**. All original icons appear while you arrange them.
+1. Open `build/PocketBar.app`. Right-click the pocket button and choose **Settings**. All original icons appear while you arrange them.
 2. Open **Permissions** at the bottom left. Select a permission to see why it’s needed. **Not Now** dismisses the guide without requesting access. **Open System Settings** takes you to the relevant controls. **Accessibility** lets PocketBar find icons and open menus. **Screen Recording** lets it show the actual menu bar icons. Relaunch if prompted by macOS.
-3. Hold ⌘ and drag icons you want to hide to the **left of │**. Keep permanent icons to the right of the round button. Leave the gap between the divider and button empty.
+3. Hold ⌘ and drag icons you want to hide to the **left of │**. Keep permanent icons to the right of the pocket button. Leave the gap between the divider and button empty.
 4. The list updates automatically. Choose **Extra Bar** (the default) or **Menu Bar** for each icon. Changes save automatically.
 5. Choose **Collapse & Preview** to try the layout. Closing Settings restores the previous expansion state.
 

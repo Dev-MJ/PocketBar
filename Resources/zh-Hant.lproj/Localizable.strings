@@ -6,13 +6,13 @@
 "collapse.left" = "收合左側圖示";
 "quit" = "結束 PocketBar";
 "access.required" = "整理圖示需要輔助使用權限。";
-"setup" = "按住 ⌘ 鍵，將要隱藏的圖示拖到 │ 左側。\n將要常駐的圖示放在圓形按鈕右側。";
+"setup" = "按住 ⌘ 鍵，將要隱藏的圖示拖到 │ 左側。\n將要常駐的圖示放在口袋形按鈕右側。";
 "setup.access" = "從獨立列開啟選單需要輔助使用權限。\n未授權也可按住 ⌥ 鍵點一下，展開所有圖示。";
 "access.info" = "瞭解輔助使用權限…";
-"setup.button" = "點一下圓形按鈕即可收合，按右鍵開啟設定。";
+"setup.button" = "點一下口袋形按鈕即可收合，按右鍵開啟設定。";
 "expand.tip" = "按住 ⌥ 鍵點一下即可展開所有圖示。";
 "empty" = "左側沒有可讀取的圖示。";
-"empty.tip" = "在圓形按鈕上按右鍵即可設定圖示位置。";
+"empty.tip" = "在口袋形按鈕上按右鍵即可設定圖示位置。";
 "close.bar" = "關閉 PocketBar";
 "collapse" = "收合 PocketBar";
 "settings.title" = "PocketBar 設定";

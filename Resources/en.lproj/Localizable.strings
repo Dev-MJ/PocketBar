@@ -6,13 +6,13 @@
 "collapse.left" = "Collapse Icons on the Left";
 "quit" = "Quit PocketBar";
 "access.required" = "Allow Accessibility to organize icons.";
-"setup" = "Hold ⌘ and drag icons to the left of │ to hide them.\nKeep visible icons to the right of the round button.";
+"setup" = "Hold ⌘ and drag icons to the left of │ to hide them.\nKeep visible icons to the right of the pocket button.";
 "setup.access" = "Opening menus in the extra bar requires Accessibility.\nYou can still ⌥-click to expand all icons.";
 "access.info" = "About Accessibility…";
-"setup.button" = "Click the round button to collapse. Right-click for settings.";
+"setup.button" = "Click the pocket button to collapse. Right-click for settings.";
 "expand.tip" = "⌥-click to expand all icons.";
 "empty" = "No accessible icons on the left.";
-"empty.tip" = "Right-click the round button to choose where icons appear.";
+"empty.tip" = "Right-click the pocket button to choose where icons appear.";
 "close.bar" = "Close PocketBar";
 "collapse" = "Collapse PocketBar";
 "settings.title" = "PocketBar Settings";

@@ -5,7 +5,7 @@ app=build/PocketBar.app
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
-cp -R Resources/*.lproj "$app/Contents/Resources/"
+cp -R Resources/PocketBar.icns Resources/*.lproj "$app/Contents/Resources/"
 args=(--ux-test)
 if [[ "${1:-}" == "--refresh-test" ]]; then
   args=(--refresh-test)

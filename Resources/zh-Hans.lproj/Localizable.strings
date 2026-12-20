@@ -6,13 +6,13 @@
 "collapse.left" = "收起左侧图标";
 "quit" = "退出 PocketBar";
 "access.required" = "整理图标需要辅助功能权限。";
-"setup" = "按住 ⌘ 键，将要隐藏的图标拖到 │ 左侧。\n将始终显示的图标放在圆形按钮右侧。";
+"setup" = "按住 ⌘ 键，将要隐藏的图标拖到 │ 左侧。\n将始终显示的图标放在口袋形按钮右侧。";
 "setup.access" = "从独立栏打开菜单需要辅助功能权限。\n未授权也可按住 ⌥ 键点击，展开所有图标。";
 "access.info" = "了解辅助功能权限…";
-"setup.button" = "点击圆形按钮收起，右键点击打开设置。";
+"setup.button" = "点击口袋形按钮收起，右键点击打开设置。";
 "expand.tip" = "按住 ⌥ 键点击可展开所有图标。";
 "empty" = "左侧没有可读取的图标。";
-"empty.tip" = "右键点击圆形按钮可设置图标位置。";
+"empty.tip" = "右键点击口袋形按钮可设置图标位置。";
 "close.bar" = "关闭 PocketBar";
 "collapse" = "收起 PocketBar";
 "settings.title" = "PocketBar 设置";

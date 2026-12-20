@@ -4,6 +4,7 @@
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleIdentifier</key><string>local.mj.PocketBar</string>
 <key>CFBundleExecutable</key><string>PocketBar</string>
+<key>CFBundleIconFile</key><string>PocketBar.icns</string>
 <key>CFBundleName</key><string>PocketBar</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>

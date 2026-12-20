@@ -3,6 +3,7 @@ import Cocoa
 final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
   let reveal = Reveal()
   let transition = BarTransition()
+  let pocketIcon = PocketIcon()
   var closingGroups = false
   var accessTimer: Timer?
   var settingsTimer: Timer?
@@ -115,14 +116,15 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     spacer.length = marker.length
   }
 
+  func updateToggle() {
+    guard let button = toggle.button else { return }
+    pocketIcon.setExpanded(presenting || !folded, on: button)
+    button.setAccessibilityLabel(presenting ? L("close.bar") : "PocketBar")
+    button.toolTip = presenting ? L("collapse") : L("toggle.tip")
+  }
+
   func update() {
-    if !presenting {
-      toggle.button?.image = NSImage(
-        systemSymbolName: scanning
-          ? "hourglass" : (folded ? "chevron.down.circle.fill" : "chevron.up.circle"),
-        accessibilityDescription: "PocketBar")
-      toggle.button?.toolTip = L("toggle.tip")
-    }
+    updateToggle()
     marker.button?.title = folded ? "" : "│"
     marker.button?.toolTip = folded ? nil : L("divider.tip")
     if folded && !revealing {

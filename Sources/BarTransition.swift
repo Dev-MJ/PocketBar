@@ -3,6 +3,7 @@ import Cocoa
 /// One reversible timeline for the status icons and the popover. The status
 /// item stays fixed so the second click always hits the same button.
 final class BarTransition {
+  var onProgress: ((CGFloat) -> Void)?
   private var timer: Timer?
   private var progress: CGFloat = 0
   private var icons: [NSView] = []
@@ -50,6 +51,7 @@ final class BarTransition {
 
   private func apply(_ amount: CGFloat) {
     progress = amount
+    onProgress?(amount)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     // The rightmost icon leads when opening and leaves last on close.

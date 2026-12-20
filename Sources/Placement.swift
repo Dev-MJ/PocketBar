@@ -12,9 +12,7 @@ extension PocketBar {
       let anchor = button.window, let screen = anchor.screen
     else { return }
     presenting = true
-    button.image = NSImage(
-      systemSymbolName: "chevron.up.circle.fill", accessibilityDescription: L("close.bar"))
-    button.toolTip = L("collapse")
+    updateToggle()
     if closingGroups {
       closingGroups = false
       transition.run(opening: true)
