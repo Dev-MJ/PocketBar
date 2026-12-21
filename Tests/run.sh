@@ -1,34 +1,50 @@
 #!/bin/zsh
+# Run from an interactive desktop. Test assets never enter the release bundle.
 set -eu
 cd "${0:A:h}/.."
-app=build/PocketBar.app
-mkdir -p "$app/Contents/MacOS"
-cp Info.plist "$app/Contents/"
-mkdir -p "$app/Contents/Resources"
-cp -R Resources/PocketBar.icns Resources/*.lproj "$app/Contents/Resources/"
-args=(--ux-test)
-if [[ "${1:-}" == "--refresh-test" ]]; then
-  args=(--refresh-test)
-  swiftc -parse-as-library -module-cache-path build/modules Tests/MenuFixture.swift -o build/MenuFixture
+zsh Tests/unit.sh
+zsh Tests/build.sh
+out="$PWD/build/tests"
+app="$out/PocketBar.app"
+if pgrep -x PocketBar >/dev/null; then
+  echo "Quit PocketBar before UI testing." >&2
+  exit 1
 fi
-if [[ "${1:-}" == "--hover-test" ]]; then
-  args=(--hover-test)
-  swiftc -parse-as-library -module-cache-path build/modules Tests/MenuFixture.swift -o build/MenuFixture
+modes=("${1:---ux-test}")
+if [[ "$modes[1]" == --all ]]; then
+  modes=(--ux-test --menu-test --window --hover-test --refresh-test)
+elif [[ "$modes[1]" == --menu-test && "${2:-}" == --window ]]; then
+  modes=(--window)
 fi
-if [[ "${1:-}" == "--menu-test" ]]; then
-  args=(--menu-test)
-  if [[ "${2:-}" == "--window" ]]; then args+=(--window); fi
-  swiftc -parse-as-library -module-cache-path build/modules Tests/MenuFixture.swift -o build/MenuFixture
-fi
-swiftc -module-cache-path "$PWD/build/modules" Sources/IconTransparency.swift Tests/IconTransparencyTests.swift -o build/check-transparency
-build/check-transparency
-swiftc -D UX_TEST -swift-version 5 -module-cache-path "$PWD/build/modules" Sources/*.swift Tests/UX.swift -o build/ux-executable
-if pgrep -x PocketBar >/dev/null; then osascript -e 'tell application id "local.mj.PocketBar" to quit'; sleep 0.5; fi
-mv build/ux-executable "$app/Contents/MacOS/PocketBar"
-codesign --force --sign "Apple Development" "$app"
-open --stderr "$PWD/build/ux.log" "$app" --args "${args[@]}"
-sleep 16
-tail -21 build/ux.log
-if pgrep -x PocketBar >/dev/null; then osascript -e 'tell application id "local.mj.PocketBar" to quit'; sleep 0.5; fi
-./build.sh
-open "$app"
+for mode in "${modes[@]}"; do
+  args=("$mode")
+  case "$mode" in
+    --ux-test) end="UX return" ;;
+    --menu-test) end="menu cases complete" ;;
+    --window) args=(--menu-test --window); end="menu cases complete" ;;
+    --hover-test) end="outside click open=0 panel=0 inline=0 folded=1" ;;
+    --refresh-test) end="refresh stopped=1" ;;
+    *) echo "Unknown test $mode" >&2; exit 1 ;;
+  esac
+  log="$out/${mode#--}.log"
+  : > "$log"
+  open -n --stderr "$log" "$app" --args "${args[@]}"
+  for i in {1..120}; do
+    if grep -Fq "$end" "$log"; then break; fi
+    sleep 0.25
+  done
+  if pgrep -x PocketBar >/dev/null; then
+    osascript -e "tell application \"$app\" to quit"
+    sleep 1
+  fi
+  if pgrep -x PocketBar >/dev/null; then echo 'Test app still running' >&2; exit 1; fi
+  tail -6 "$log"
+  grep -Fq "$end" "$log" || exit 1
+  case "$mode" in
+    --menu-test) [[ $(grep -c 'fixture action received' "$log") -eq 2 ]] || exit 1 ;;
+    --window) [[ $(grep -c 'fixture window' "$log") -eq 2 ]] || exit 1 ;;
+    --refresh-test)
+      grep -q 'added=1' "$log" && grep -q 'unchanged view=1' "$log" && grep -q 'removed=1 preserved=1' "$log" || exit 1 ;;
+  esac
+  echo "$mode passed"
+done

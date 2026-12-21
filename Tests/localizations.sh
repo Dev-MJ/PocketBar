@@ -1,7 +1,8 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}/.."
-app=build/PocketBar.app
+zsh Tests/build.sh
+app=build/tests/PocketBar.app
 for language in ko en ja zh-Hans zh-Hant; do
   dir="$app/Contents/Resources/$language.lproj"
   plutil -lint "$dir"/*.strings

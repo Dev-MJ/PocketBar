@@ -62,7 +62,8 @@ extension PocketBar {
         cell.tag = i
         cell.isBordered = false
         cell.imagePosition = .imageOnly
-        cell.frame = hits[i]!
+        guard let box = hits[i] else { continue }
+        cell.frame = box
         cell.toolTip = item.name
         cell.setAccessibilityLabel(item.name)
         view.addSubview(cell)

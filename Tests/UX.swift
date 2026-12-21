@@ -2,6 +2,15 @@ import Cocoa
 import ScreenCaptureKit
 
 extension PocketBar {
+  // Exercise both layouts without depending on or saving the user's choices.
+  private func useBothGroups() {
+    guard extras.count >= 2 else {
+      NSLog("Two accessible hidden icons required")
+      exit(45)
+    }
+    menuKeys = [extras[0].key]
+  }
+
   func runUX() {
     Task { @MainActor in
       func wait(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
@@ -26,6 +35,32 @@ extension PocketBar {
         NSLog(
           "UX %@ open=%d inline=%d popover=%d folded=%d", name, presenting ? 1 : 0,
           inlineBar?.isVisible == true ? 1 : 0, panel.isShown ? 1 : 0, folded ? 1 : 0)
+      }
+      // Compare actual menu-bar pixels, since MenuBarAgent can highlight
+      // a slot even when the app's buttons report no state change.
+      func checkPress(_ before: String, _ held: String, x: Int) {
+        func load(_ name: String) -> NSBitmapImageRep? {
+          guard let data = try? Data(contentsOf: dir.appendingPathComponent("ux-" + name + ".png"))
+          else { return nil }
+          return NSBitmapImageRep(data: data)
+        }
+        guard let a = load(before), let b = load(held), a.pixelsWide == b.pixelsWide else {
+          exit(48)
+        }
+        let scale = CGFloat(a.pixelsWide) / 230
+        var changed = 0
+        for dx in -6...6 {
+          for dy in -5...5 {
+            let px = Int(CGFloat(x + dx) * scale)
+            let py = Int((frame.height / 2 + CGFloat(dy)) * scale)
+            guard let p = a.colorAt(x: px, y: py)?.usingColorSpace(.sRGB),
+              let q = b.colorAt(x: px, y: py)?.usingColorSpace(.sRGB)
+            else { exit(49) }
+            if abs(p.greenComponent - q.greenComponent) > 0.045 { changed += 1 }
+          }
+        }
+        NSLog("Press check %@ changed=%d/143", held, changed)
+        guard changed < 30 else { exit(50) }
       }
       @MainActor func click(_ option: Bool = false, offset: CGFloat = 0, heldShot: String? = nil)
         async
@@ -54,10 +89,13 @@ extension PocketBar {
       for item in [marker, spacer] {
         guard item.button?.isEnabled != true, item.button?.action == nil else { exit(41) }
       }
+      useBothGroups()
       await shot("start")
       await click(offset: -145, heldShot: "blankHeld")
       guard folded && !presenting && !panel.isShown else { exit(42) }
       await click(heldShot: "pocketHeld")
+      checkPress("start", "blankHeld", x: 10)
+      checkPress("start", "pocketHeld", x: 155)
       await shot("opening", true)
       await wait(60)
       await shot("openingMid", true)
@@ -68,6 +106,7 @@ extension PocketBar {
         left <= bar.frame.minX
       else { exit(44) }
       await click(heldShot: "openHeld")
+      checkPress("both", "openHeld", x: 155)
       await shot("closing", true)
       await wait(40)
       await shot("closingMid", true)
@@ -219,7 +258,10 @@ extension PocketBar {
       let proc = Process()
       proc.executableURL = dir.appendingPathComponent("MenuFixture")
       if CommandLine.arguments.contains("--window") { proc.arguments = ["--window"] }
-      try! proc.run()
+      do { try proc.run() } catch {
+        NSLog("Cannot run menu fixture")
+        exit(46)
+      }
       defer { if proc.isRunning { proc.terminate() } }
       func wait(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
       await wait(1500)
@@ -256,7 +298,7 @@ extension PocketBar {
         return view.subviews.compactMap(find).first
       }
       for group in ["popup", "inline"] {
-        if group == "inline" { menuKeys.insert(key) } else { menuKeys.remove(key) }
+        menuKeys = group == "inline" ? [key] : []
         presentGroups()
         await wait(450)
         await capture(group + "Before")
@@ -309,8 +351,10 @@ extension PocketBar {
           }
         }
         await wait(550)
-        dismissGroups()
+        dismissGroups(animated: false)
+        await wait(400)
       }
+      NSLog("menu cases complete")
     }
   }
 }
@@ -324,6 +368,7 @@ extension PocketBar {
         await wait(100)
       }
       await wait(650)
+      useBothGroups()
       // Shorten the interval in memory only.
       let original = collapseSeconds
       collapseSeconds = 2
@@ -377,7 +422,10 @@ extension PocketBar {
       process.executableURL = Bundle.main.bundleURL.deletingLastPathComponent()
         .appendingPathComponent("MenuFixture")
       process.arguments = ["--outside"]
-      try! process.run()
+      do { try process.run() } catch {
+        NSLog("Cannot run fixture")
+        exit(47)
+      }
       defer { if process.isRunning { process.terminate() } }
       await wait(650)
       let clickPoint = CGPoint(x: 530, y: top - 540)
@@ -429,7 +477,10 @@ extension PocketBar {
       let process = Process()
       process.executableURL = Bundle.main.bundleURL.deletingLastPathComponent()
         .appendingPathComponent("MenuFixture")
-      try! process.run()
+      do { try process.run() } catch {
+        NSLog("Cannot run fixture")
+        exit(47)
+      }
       defer { if process.isRunning { process.terminate() } }
       for _ in 0..<48 {
         if extras.count > keys.count { break }

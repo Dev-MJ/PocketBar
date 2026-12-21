@@ -12,8 +12,8 @@ struct Extra {
   var displayImage: NSImage {
     if let snapshot { return snapshot }
     let fallback =
-      (appIcon?.copy() as? NSImage) ?? NSImage(named: NSImage.applicationIconName)!.copy()
-      as! NSImage
+      ((appIcon ?? NSImage(named: NSImage.applicationIconName))?.copy() as? NSImage)
+      ?? NSImage(size: NSSize(width: 20, height: 20))
     fallback.size = NSSize(width: 20, height: 20)
     return fallback
   }
@@ -40,8 +40,7 @@ struct Extra {
       completion(source)
       return
     }
-    let strip = source.reduce(CGRect.null) { $0.union($1.rect.intersection(screen)) }.integral
-    guard screen.contains(strip), strip.height <= 64 else {
+    guard let strip = CaptureBounds.strip(for: source.map(\.rect), in: screen) else {
       completion(source)
       return
     }
@@ -93,8 +92,11 @@ struct Extra {
         var size = CGSize.zero
         guard let sizeValue = read(item, "AXSize"), CFGetTypeID(sizeValue) == AXValueGetTypeID(),
           AXValueGetValue(sizeValue as! AXValue, .cgSize, &size),
-          size.width > 0, size.height > 0, size.height <= 64
+          size.width.isFinite, size.width > 0, size.width <= screen.width, size.height > 0,
+          size.height <= 64
         else { continue }
+        let rect = CGRect(origin: point, size: size).intersection(screen)
+        guard !rect.isNull, !rect.isEmpty else { continue }
         let key =
           (app.bundleIdentifier ?? app.executableURL?.path ?? String(app.processIdentifier))
           + "/" + identifier + "/" + String(ordinal)
@@ -104,7 +106,7 @@ struct Extra {
         result.append(
           Extra(
             element: item, name: name + (detail.map { " · " + $0 } ?? ""),
-            key: key, rect: CGRect(origin: point, size: size), appIcon: app.icon,
+            key: key, rect: rect, appIcon: app.icon,
             menuElement: menuChild(item)))
       }
     }
@@ -114,7 +116,6 @@ struct Extra {
   func open() -> Bool {
     AXUIElementSetMessagingTimeout(element, 0.15)
     let status = AXUIElementPerformAction(element, kAXPressAction as CFString)
-    if CommandLine.arguments.contains("--check") { print("status", status.rawValue) }
     if status == .actionUnsupported {
       let menu = AXUIElementPerformAction(element, kAXShowMenuAction as CFString)
       return menu == .success || menu == .cannotComplete

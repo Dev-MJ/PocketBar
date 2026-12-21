@@ -85,6 +85,10 @@ final class BlankSpace: NSObject {
       return
     }
     let left = max(screen.frame.minX, menuEnd ?? screen.frame.midX)
+    guard left < slot.frame.maxX else {
+      panel.orderOut(nil)
+      return
+    }
     let region = slot.frame.intersection(
       CGRect(
         x: left, y: screen.frame.minY,

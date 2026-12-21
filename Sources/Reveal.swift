@@ -37,7 +37,11 @@ final class Reveal {
     else { return }
     let right = anchor.frame.minX
     let left = max(screen.frame.minX, right - width - ceil(screen.frame.width * 0.5))
-    let height = min(48, anchor.frame.height)
+    guard
+      let menu = CaptureBounds.menuBar(
+        screen: screen.frame, primaryTop: primary.frame.maxY, slot: anchor.frame)
+    else { return }
+    let height = menu.height
     area = CGRect(x: left, y: screen.frame.maxY - height, width: right - left, height: height)
     guard area.width > 0, height > 0, screen.frame.contains(area), CGPreflightScreenCaptureAccess()
     else { return }
@@ -76,7 +80,9 @@ final class Reveal {
     let left = max(screen.frame.minX, right - revealWidth - ceil(screen.frame.width * 0.5))
     let frame = CGRect(
       x: left, y: anchor.frame.minY, width: right - left, height: anchor.frame.height)
-    guard !frame.isEmpty, frame.height <= 48, screen.frame.contains(frame) else {
+    guard !frame.isEmpty, frame.height <= 48, screen.frame.contains(frame),
+      frame.maxY == screen.frame.maxY
+    else {
       ready()
       return
     }

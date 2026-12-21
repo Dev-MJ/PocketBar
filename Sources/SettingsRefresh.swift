@@ -41,9 +41,14 @@ extension PocketBar {
     else { return }
     let id = UUID()
     refreshID = id
-    let bounds = CGRect(
-      x: screen.frame.minX, y: primary.frame.maxY - screen.frame.maxY, width: screen.frame.width,
-      height: screen.frame.height)
+    guard
+      let bounds = CaptureBounds.menuBar(
+        screen: screen.frame, primaryTop: primary.frame.maxY,
+        slot: window.frame)
+    else {
+      refreshID = nil
+      return
+    }
     let apps = NSWorkspace.shared.runningApplications.filter {
       $0.processIdentifier > 0 && $0.processIdentifier != getpid()
     }

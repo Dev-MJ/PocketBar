@@ -38,10 +38,14 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var folded = false
   var scanning = false
   var generation = 0
-  var testing = CommandLine.arguments.contains("--check")
-  var pressed = false
-  @objc func didPress() { pressed = true }
-  var sample: NSStatusItem?
+  #if UX_TEST
+    let testing = CommandLine.arguments.contains("--check")
+    var pressed = false
+    @objc func didPress() { pressed = true }
+    var sample: NSStatusItem?
+  #else
+    let testing = false
+  #endif
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     for (item, name) in [(toggle, "Pocket"), (marker, "Boundary"), (spacer, "Space")] {
@@ -65,53 +69,53 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       self, selector: #selector(resize),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
     update()
-    if testing {
-      menuKeys = []
-      sample = NSStatusBar.system.statusItem(withLength: 20)
-      sample?.button?.title = "△"
-      sample?.button?.target = self
-      sample?.button?.action = #selector(didPress)
-      check()
-    } else {
-      #if UX_TEST
-        if CommandLine.arguments.contains("--refresh-test") {
-          self.testSettingsRefresh()
-          return
-        }
-        if CommandLine.arguments.contains("--hover-test") {
-          after(0.6) {
-            self.fold()
-            self.testHover()
-          }
-          return
-        }
-        if CommandLine.arguments.contains("--menu-test") {
-          self.testMenu()
-          return
-        }
-        if CommandLine.arguments.contains("--ux-test") {
-          after(0.6) {
-            self.fold()
-            self.runUX()
-          }
-          return
-        }
-      #endif
-      after(0.6) {
-        if CommandLine.arguments.contains("--preview") {
-          self.fold(preview: true)
-        } else if CommandLine.arguments.contains("--screen-access") {
-          self.screenAccess()
-          self.fold(preview: true)
-        } else if CommandLine.arguments.contains("--settings") {
-          self.settings()
-        } else if CommandLine.arguments.contains("--accessibility") {
-          self.permission()
-        } else if UserDefaults.standard.bool(forKey: "folded") {
+    #if UX_TEST
+      if testing {
+        menuKeys = []
+        sample = NSStatusBar.system.statusItem(withLength: 20)
+        sample?.button?.title = "△"
+        sample?.button?.target = self
+        sample?.button?.action = #selector(didPress)
+        check()
+        return
+      }
+      if CommandLine.arguments.contains("--refresh-test") {
+        self.testSettingsRefresh()
+        return
+      }
+      if CommandLine.arguments.contains("--hover-test") {
+        after(0.6) {
           self.fold()
-        } else {
-          self.show()
+          self.testHover()
         }
+        return
+      }
+      if CommandLine.arguments.contains("--menu-test") {
+        self.testMenu()
+        return
+      }
+      if CommandLine.arguments.contains("--ux-test") {
+        after(0.6) {
+          self.fold()
+          self.runUX()
+        }
+        return
+      }
+    #endif
+    after(0.6) {
+      if CommandLine.arguments.contains("--preview") {
+        self.fold(preview: true)
+      } else if CommandLine.arguments.contains("--screen-access") {
+        self.screenAccess()
+        self.fold(preview: true)
+      } else if CommandLine.arguments.contains("--settings") {
+        self.settings()
+      } else if CommandLine.arguments.contains("--accessibility") {
+        self.permission()
+      } else if UserDefaults.standard.bool(forKey: "folded") {
+        self.fold()
+      } else {
+        self.show()
       }
     }
   }
@@ -153,6 +157,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
+  private func saveFoldedState() {
+    #if !UX_TEST
+      UserDefaults.standard.set(folded, forKey: "folded")
+    #endif
+  }
+
   @objc func expand() {
     let shouldReveal = folded && !revealing && !testing
     dismissGroups(animated: false)
@@ -163,7 +173,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     scanning = false
     folded = false
     extras = []
-    if !testing { UserDefaults.standard.set(false, forKey: "folded") }
+    saveFoldedState()
     update()
   }
 
@@ -182,9 +192,11 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       show(L("divider.move"))
       return
     }
-    let bounds = CGRect(
-      x: screen.frame.minX, y: primary.frame.maxY - screen.frame.maxY,
-      width: screen.frame.width, height: screen.frame.height)
+    guard
+      let bounds = CaptureBounds.menuBar(
+        screen: screen.frame, primaryTop: primary.frame.maxY,
+        slot: anchor.frame)
+    else { return }
     scanning = true
     update()
     generation += 1
@@ -204,13 +216,15 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         guard ticket == self.generation else { return }
         let finish: ([Extra]) -> Void = { items in
           guard ticket == self.generation else { return }
-          NSLog(
-            "PocketBar actual menu icons %ld/%ld, access=%d",
-            items.filter { $0.snapshot != nil }.count, items.count,
-            CGPreflightScreenCaptureAccess() ? 1 : 0)
-          NSLog(
-            "Accessible status menus %ld/%ld", items.filter { $0.menuElement != nil }.count,
-            items.count)
+          #if UX_TEST
+            NSLog(
+              "PocketBar actual menu icons %ld/%ld, access=%d",
+              items.filter { $0.snapshot != nil }.count, items.count,
+              CGPreflightScreenCaptureAccess() ? 1 : 0)
+            NSLog(
+              "Accessible status menus %ld/%ld", items.filter { $0.menuElement != nil }.count,
+              items.count)
+          #endif
           self.extras = items
           self.scanning = false
           if configure {
@@ -220,7 +234,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
           }
           if !isCheck { self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge) }
           self.folded = true
-          if !self.testing { UserDefaults.standard.set(true, forKey: "folded") }
+          self.saveFoldedState()
           self.update()
           if !isCheck {
             let width = max(
@@ -290,51 +304,6 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       update()
       reveal.finishMenu()
       restartCollapseTimer()
-    }
-  }
-
-  @objc func activate(_ button: NSButton) {
-    guard !closingGroups, extras.indices.contains(button.tag) else { return }
-    restartCollapseTimer()
-    let item = extras[button.tag]
-    let anchor = button.window?.convertToScreen(button.convert(button.bounds, to: nil))
-    if let anchor, let source = item.menuElement,
-      showAnchored(Extra.menuItems(source), below: anchor)
-    {
-      return
-    }
-    activateIndex(button.tag, below: anchor)
-  }
-
-  func activateIndex(_ index: Int, below box: CGRect? = nil) {
-    guard extras.indices.contains(index), folded, !revealing else { return }
-    let item = extras[index]
-    if item.open() { return }
-    revealing = true
-    let ticket = generation
-    reveal.holdForActivation(anchor: toggle.button?.window) {
-      guard self.generation == ticket, self.revealing else {
-        self.reveal.finishMenu()
-        return
-      }
-      self.update()
-      self.after(0.08) {
-        guard self.generation == ticket else { return }
-        if let box, let source = Extra.menuChild(item.element) {
-          let entries = Extra.menuItems(source)
-          if entries.contains(where: { !$0.title.isEmpty }) {
-            self.endReveal()
-            _ = self.showAnchored(entries, below: box)
-            return
-          }
-        }
-        let accepted = item.open()
-        self.after(0.04) {
-          guard self.generation == ticket else { return }
-          self.endReveal()
-          if !accepted { NSSound.beep() }
-        }
-      }
     }
   }
 
@@ -410,96 +379,6 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     panel.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
   }
 
-  func check() {
-    after(0.65) {
-      guard self.sample?.button?.window?.occlusionState.contains(.visible) == true else { exit(1) }
-      self.show()
-      print("setup", self.panel.contentSize)
-      guard self.panel.contentSize.width > 180, self.panel.contentSize.height > 75 else { exit(7) }
-      self.fold()
-      self.after(0.85) {
-        print(
-          "items", self.extras.map { $0.x }, "hidden",
-          self.sample?.button?.window?.occlusionState.contains(.visible) == false)
-        guard self.extras.count == 1,
-          self.sample?.button?.window?.occlusionState.contains(.visible) == false
-        else { exit(2) }
-        let ctx = CGContext(
-          data: nil, width: 120, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
-          space: CGColorSpaceCreateDeviceRGB(),
-          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        ctx.setFillColor(NSColor.white.cgColor)
-        ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 48))
-        let icon = Extra.crop(
-          ctx.makeImage()!, in: CGRect(x: 250, y: 2, width: 60, height: 24),
-          for: CGRect(x: 280, y: 2, width: 30, height: 24))
-        guard icon?.size == NSSize(width: 27.5, height: 22) else { exit(8) }
-        self.extras[0].snapshot = icon
-        let first = self.extras[0]
-        self.extras.append(
-          Extra(element: first.element, name: "Test 2", key: "second", rect: first.rect))
-        self.showSettings()
-        print("settings", self.preferences.frame)
-        print(
-          "locale", self.preferences.title, L("delay", 10), self.permissionMenu().items.map(\.title)
-        )
-        print("guide", PocketPermission.screen.explanation(granted: false).messageText)
-        guard self.preferences.frame.width >= 480, self.preferences.frame.height > 130 else {
-          exit(9)
-        }
-        self.preferences.orderOut(nil)
-        let segment = NSSegmentedControl(
-          labels: ["A", "B"], trackingMode: .selectOne, target: nil, action: nil)
-        segment.tag = 0
-        segment.selectedSegment = 1
-        self.setPlacement(segment)
-        self.presentGroups()
-        guard self.hits.count == 1, self.hits[0] != nil else { exit(10) }
-        self.after(0.35) {
-          print("bar", self.panel.contentSize)
-          guard self.panel.isShown, self.panel.contentSize.height >= 34 else { exit(3) }
-          let button = NSButton()
-          button.tag = 0
-          self.activate(button)
-          self.after(0.8) {
-            print("action received", self.pressed)
-            guard self.pressed, !self.revealing, self.presenting, self.inlineBar?.isVisible == true,
-              self.panel.isShown
-            else { exit(5) }
-            self.endReveal()
-            self.after(0.4) {
-              guard self.sample?.button?.window?.occlusionState.contains(.visible) == false else {
-                exit(6)
-              }
-              let frame = self.toggle.button!.window!.frame
-              let strip = CGRect(
-                x: frame.minX - 100, y: frame.minY, width: 100, height: frame.height)
-              self.reveal.animate(
-                image: ctx.makeImage()!, frame: strip, items: [first], divider: .zero, opening: true
-              )
-              self.expand()
-              self.after(0.07) {
-                if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                  guard self.reveal.visibleFrame == strip,
-                    let opacity = self.reveal.iconOpacities.first,
-                    opacity > 0, opacity < 1
-                  else { exit(11) }
-                }
-              }
-              self.after(0.58) {
-                guard self.reveal.visibleFrame == nil else { exit(12) }
-                guard self.sample?.button?.window?.occlusionState.contains(.visible) == true else {
-                  exit(4)
-                }
-                print("restored")
-                NSApp.terminate(nil)
-              }
-            }
-          }
-        }
-      }
-    }
-  }
 }
 
 let app = NSApplication.shared
