@@ -7,10 +7,8 @@
 "quit" = "退出 PocketBar";
 "access.required" = "整理图标需要辅助功能权限。";
 "setup" = "按住 ⌘ 键，将要隐藏的图标拖到 │ 左侧。\n将始终显示的图标放在口袋形按钮右侧。";
-"setup.access" = "从独立栏打开菜单需要辅助功能权限。\n未授权也可按住 ⌥ 键点击，展开所有图标。";
-"access.info" = "了解辅助功能权限…";
+"setup.access" = "查找图标和打开菜单需要辅助功能权限。\n未授权也可按住 ⌥ 键点击，展开所有图标。";
 "setup.button" = "点击口袋形按钮收起，右键点击打开设置。";
-"expand.tip" = "按住 ⌥ 键点击可展开所有图标。";
 "empty" = "左侧没有可读取的图标。";
 "empty.tip" = "右键点击口袋形按钮可设置图标位置。";
 "close.bar" = "关闭 PocketBar";
@@ -45,3 +43,7 @@
 "granted" = "已允许";
 "needed" = "需要授权";
 "permission.item" = "%@（%@）…";
+"login" = "登录时自动启动 PocketBar";
+"login.approval" = "在登录项中允许…";
+"login.error" = "无法更改登录项。";
+"permission.request" = "请求授权";

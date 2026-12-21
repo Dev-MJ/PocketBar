@@ -63,7 +63,7 @@ final class BarTransition {
       let fraction = min(1, max(0, (travel - offset) / (1 - stagger)))
       let visible = 1 - pow(1 - fraction, 2)
       icon.alphaValue = visible
-      icon.layer?.setAffineTransform(CGAffineTransform(translationX: 7 * (1 - visible), y: 0))
+      icon.layer?.setAffineTransform(CGAffineTransform(translationX: 4 * (1 - visible), y: 0))
     }
     let opacity = amount * amount * (3 - 2 * amount)
     popover?.alphaValue = opacity

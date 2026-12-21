@@ -17,10 +17,11 @@ Apple Silicon and macOS 26 or later. The ZIP uses an ad hoc signature and is not
 ## Get started
 
 1. Open `build/PocketBar.app`. Right-click the pocket button and choose **Settings**. All original icons appear while you arrange them.
-2. Open **Permissions** at the bottom left. Select a permission to see why it’s needed. **Not Now** dismisses the guide without requesting access. **Open System Settings** takes you to the relevant controls. **Accessibility** lets PocketBar find icons and open menus. **Screen Recording** lets it show the actual menu bar icons. Relaunch if prompted by macOS.
+2. Open **Permissions** at the bottom left. Select a permission to see why it’s needed. **Not Now** dismisses the guide without requesting access. The first time, click **Request Access** and follow the macOS prompt. **Open System Settings** takes you to the relevant controls. **Accessibility** lets PocketBar find icons and open menus. **Screen Recording** lets it show the actual menu bar icons. Relaunch if prompted by macOS.
 3. Hold ⌘ and drag icons you want to hide to the **left of │**. Keep permanent icons to the right of the pocket button. Leave the gap between the divider and button empty.
 4. The list updates automatically. Choose **Extra Bar** (the default) or **Menu Bar** for each icon. Changes save automatically.
 5. Choose **Collapse & Preview** to try the layout. Closing Settings restores the previous expansion state.
+6. Enable **Launch PocketBar at login** in Settings to start PocketBar when you sign in.
 
 ## Everyday use
 

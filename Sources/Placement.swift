@@ -15,6 +15,18 @@ extension PocketBar {
     if width == 0 { pocketIcon.unpin(from: button) }
   }
 
+  // Other status items (for example a changing clock) can move our slot
+  // after expansion. Keep both overlay windows attached to its right edge.
+  @objc func alignInlineBar() {
+    guard presenting, let bar = inlineBar, let slot = toggle.button?.window,
+      let screen = slot.screen, slot.frame.maxY == screen.frame.maxY,
+      screen.frame.contains(slot.frame) else { return }
+    let pin = pocketIcon.pinnedView?.window
+    let edge = slot.frame.maxX - (pin?.frame.width ?? slot.frame.width)
+    pin?.setFrameOrigin(NSPoint(x: edge, y: slot.frame.minY))
+    bar.setFrameOrigin(NSPoint(x: edge - bar.frame.width, y: slot.frame.minY))
+  }
+
   func presentGroups() {
     guard !presenting, folded, let button = toggle.button,
       let anchor = button.window, let screen = anchor.screen
@@ -29,7 +41,11 @@ extension PocketBar {
       return
     }
     let right = pocketIcon.pinnedView?.window?.frame.minX ?? anchor.frame.minX
-    let budget = min(480, screen.frame.width * 0.28, max(0, right - screen.frame.minX))
+    // Keep the existing status items between the spacer and the pocket clear
+    // of the active application's menus and the camera housing as they shift.
+    let spacerEdge = spacer.button?.window?.frame.maxX ?? right
+    let available = min(right, spacerEdge) - blankSpace.leftBoundary(on: screen)
+    let budget = min(480, screen.frame.width * 0.28, max(0, available))
     var width: CGFloat = 0
     for i in nativeIndices {
       let w = extras[i].width
@@ -38,7 +54,7 @@ extension PocketBar {
       width += w
     }
     if width > 0 {
-      if spacer.button?.window?.frame.maxX != right {
+      if spacerEdge != right {
         reserveInlineSpace(width)
       }
       let frame = CGRect(
@@ -61,6 +77,7 @@ extension PocketBar {
           image: item.displayImage, target: self, action: #selector(activate(_:)))
         cell.tag = i
         cell.isBordered = false
+        cell.imageScaling = .scaleProportionallyDown
         cell.imagePosition = .imageOnly
         guard let box = hits[i] else { continue }
         cell.frame = box
@@ -236,23 +253,27 @@ extension PocketBar {
     text(L("location"), heading: true)
     text(L("location.tip"))
     accessTimer?.invalidate()
-    if !AXIsProcessTrusted() && !testing {
+    let access = AXIsProcessTrusted()
+    let capture = CGPreflightScreenCaptureAccess()
+    if !testing {
       accessTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
         guard let self, self.preferences.isVisible else {
           timer.invalidate()
           return
         }
-        if AXIsProcessTrusted() {
-          timer.invalidate()
-          self.settings()
+        guard self.preferences.attachedSheet == nil else { return }
+        if access != AXIsProcessTrusted() || capture != CGPreflightScreenCaptureAccess() {
+          self.showSettings(refresh: true)
         }
       }
+    }
+    if !access && !testing {
       text(L("location.access"))
     } else if extras.isEmpty {
       text(L("access.enabled"))
       text(L("location.empty"))
     }
-    if !CGPreflightScreenCaptureAccess() {
+    if !capture {
       text(L("location.capture"))
     } else if extras.contains(where: { $0.snapshot == nil }) {
       text(L("location.fallback"))
@@ -303,6 +324,7 @@ extension PocketBar {
     interval.action = #selector(changeCollapseInterval(_:))
     timing.addArrangedSubview(interval)
     root.addArrangedSubview(timing)
+    root.addArrangedSubview(loginItemControls())
     let actions = NSStackView()
     actions.widthAnchor.constraint(greaterThanOrEqualToConstant: 460).isActive = true
     let permissions = NSButton(

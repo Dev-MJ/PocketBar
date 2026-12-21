@@ -18,6 +18,12 @@ final class BlankSpace: NSObject {
     return panel
   }()
   private var menuEnd: CGFloat?
+  func leftBoundary(on screen: NSScreen) -> CGFloat {
+    let menu = menuEnd ?? screen.frame.midX
+    let notch = screen.auxiliaryTopRightArea?.minX ?? screen.frame.minX
+    return max(menu, notch)
+  }
+
   var active = false {
     didSet {
       guard active != oldValue else { return }
@@ -84,7 +90,7 @@ final class BlankSpace: NSObject {
       panel.orderOut(nil)
       return
     }
-    let left = max(screen.frame.minX, menuEnd ?? screen.frame.midX)
+    let left = leftBoundary(on: screen)
     guard left < slot.frame.maxX else {
       panel.orderOut(nil)
       return

@@ -18,7 +18,7 @@ struct Extra {
     return fallback
   }
   var x: CGFloat { rect.minX }
-  var width: CGFloat { min(130, max(34, (snapshot?.size.width ?? 24) + 8)) }
+  var width: CGFloat { min(130, max(34, ceil(snapshot?.size.width ?? 24) + 8)) }
 
   // Keep only individual crops in memory. Never request access while scanning.
   static func crop(_ image: CGImage, in strip: CGRect, for rect: CGRect) -> NSImage? {

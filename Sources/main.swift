@@ -7,6 +7,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   let pocketPress = PocketPress()
   let blankSpace = BlankSpace()
   var closingGroups = false
+  weak var loginCheckbox: NSButton?
+  weak var loginSettings: NSButton?
   var accessTimer: Timer?
   var settingsTimer: Timer?
   var refreshID: UUID?
@@ -61,7 +63,13 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     toggle.button?.target = self
     toggle.button?.action = #selector(click)
     toggle.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-    if let button = toggle.button { pocketPress.install(on: button) }
+    if let button = toggle.button {
+      pocketPress.install(on: button)
+      if let window = button.window {
+        NotificationCenter.default.addObserver(
+          self, selector: #selector(alignInlineBar), name: NSWindow.didMoveNotification, object: window)
+      }
+    }
     panel.delegate = self
     panel.behavior = .transient
     panel.animates = false
@@ -77,6 +85,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         sample?.button?.target = self
         sample?.button?.action = #selector(didPress)
         check()
+        return
+      }
+      if CommandLine.arguments.contains("--layout-test") {
+        testLayout()
         return
       }
       if CommandLine.arguments.contains("--refresh-test") {
@@ -328,17 +340,20 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       stack.edgeInsets = NSEdgeInsets(top: 5, left: 7, bottom: 5, right: 7)
     }
     if let message { label(message, heading: true) }
+    func setupAccess() {
+      label(L("setup.access"))
+      let request = PocketPermission.accessibility.needsRequest
+      action(L(request ? "permission.request" : "open.settings"), #selector(continueSetup))
+    }
     if !folded {
       label("PocketBar", heading: true)
       label(L("setup"))
       if !AXIsProcessTrusted() {
-        label(L("setup.access"))
-        action(L("access.info"), #selector(permission))
+        setupAccess()
       }
       label(L("setup.button"))
     } else if !testing && !AXIsProcessTrusted() {
-      action(L("access.info"), #selector(permission))
-      label(L("expand.tip"))
+      setupAccess()
     } else if extras.isEmpty {
       label(L("empty"))
       label(L("empty.tip"))
@@ -361,6 +376,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         cell.imagePosition = .imageOnly
         cell.bezelStyle = .regularSquare
         cell.isBordered = false
+        cell.imageScaling = .scaleProportionallyDown
         cell.showsBorderOnlyWhileMouseInside = true
         cell.widthAnchor.constraint(equalToConstant: w).isActive = true
         cell.heightAnchor.constraint(equalToConstant: 34).isActive = true

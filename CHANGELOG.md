@@ -2,6 +2,9 @@
 
 ## 0.0.1
 
+- Add optional launch at login and simplify first-time permission requests.
+- Improve icon spacing and account for menu and notch boundaries on crowded menu bars.
+
 - Organize menu bar icons into an inline group and an extra bar with per-item placement.
 - Expand and collapse from the pocket button, keep neighboring items visible and pause auto-collapse on hover.
 - Use transparent menu bar snapshots and open supported menus below the chosen icon.
