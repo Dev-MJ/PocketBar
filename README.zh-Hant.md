@@ -4,6 +4,12 @@
 
 PocketBar 是適用於 macOS 27 的選單列 App。點一下口袋形按鈕，即可將隱藏的圖示分組顯示在選單列和下方的獨立列。介面會依照 macOS 的語言偏好設定顯示，支援韓文、英文、日文、簡體中文和繁體中文。
 
+## 安裝
+
+[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+需要 Apple Silicon 和 macOS 27 或更新版本。ZIP 版本使用臨時簽署，未經 Apple 公證，macOS 可能會阻止執行。可依下方說明檢查原始碼並用 Xcode 建置。 本機臨時簽署建置可執行 `SIGN_IDENTITY=- ./build.sh`。
+
 ## 初次設定
 
 1. 開啟 `build/PocketBar.app`，在口袋形按鈕上按右鍵，選擇「設定」。設定期間會展開所有原始圖示。
@@ -34,14 +40,14 @@ PocketBar 透過兩個空白狀態項目隱藏左側圖示，保留原有順序�
 
 ```sh
 ./build.sh
-build/PocketBar.app/Contents/MacOS/PocketBar --check
+zsh Tests/unit.sh
 zsh Tests/localizations.sh
 open build/PocketBar.app
 ```
 
 預設使用 Apple Development 簽署。若要更換憑證，請設定 `SIGN_IDENTITY`。維持相同的憑證和套件識別碼有助於保留權限。自我測試使用暫時的狀態項目和合成影像來驗證隱藏、裁切、分組顯示、AXPress 和還原功能。語言測試會在五種語言設定下分別執行自我測試。
 
-每組至少放置一個圖示後，執行 `zsh Tests/run.sh`。測試會重新啟動 App、模擬點選和 Esc 鍵，將選單列和設定視窗的截圖儲存至 `build/ux-*.png`，完成後還原一般版本。一般版本不會執行這些介面測試。
+結束 PocketBar，在分隔線左側放置至少兩個可讀取的圖示，再執行 `zsh Tests/run.sh --all`。獨立測試 App 會操作滑鼠和鍵盤，將局部截圖儲存至 `build/tests/ux-*.png`。
 
 - `--menu-test` 使用另一個程序的暫時選單測試兩列。
 - `--menu-test --window` 檢查會開啟視窗的圖示。

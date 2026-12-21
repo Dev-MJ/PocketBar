@@ -4,6 +4,12 @@
 
 macOS 27용 메뉴 막대 앱입니다. 접어 둔 항목을 주머니 버튼 한 번으로 메뉴 막대와 별도 바에 나눠 표시합니다. macOS 언어 설정에 따라 한국어, 영어, 일본어, 중국어 간체와 번체로 표시됩니다.
 
+## 설치
+
+[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Apple Silicon, macOS 27 이상. ZIP은 임시 서명된 미공증 빌드로 macOS가 실행을 차단할 수 있습니다. 소스를 검토하고 Xcode로 직접 빌드하려면 아래 명령을 사용하세요. 임시 서명으로 로컬 빌드를 확인하려면 `SIGN_IDENTITY=- ./build.sh`를 실행합니다.
+
 ## 처음 설정하기
 
 1. `build/PocketBar.app`을 실행하고 주머니 버튼을 우클릭해 **설정**을 엽니다. 설정 중에는 원래 항목이 모두 펼쳐집니다.
@@ -33,14 +39,14 @@ Xcode가 설치된 Mac에서 실행 중인 PocketBar를 종료한 후 진행합�
 
 ```sh
 ./build.sh
-build/PocketBar.app/Contents/MacOS/PocketBar --check
+zsh Tests/unit.sh
 zsh Tests/localizations.sh
 open build/PocketBar.app
 ```
 
 `zsh Tests/localizations.sh`는 다섯 언어로 앱을 실행해 설정 제목을 확인하고 자체 검사를 반복합니다. 자체 검사는 임시 상태 항목과 합성 이미지로 숨김, 설정 창, 이미지 자르기, 그룹별 표시, AXPress, 복구를 검사합니다. 다른 앱의 메뉴와 실제 화면 캡처는 검사하지 않습니다. 기본 서명은 Apple Development입니다. 같은 인증서와 번들 식별자를 유지하세요. 다른 인증서를 쓰려면 SIGN_IDENTITY를 지정하세요. 기존 임시 서명에서 바꾸면 macOS 권한을 한 번 다시 허용해야 할 수 있습니다.
 
-실제 화면 점검은 `zsh Tests/run.sh`로 실행합니다. 메뉴 막대 그룹과 별도 바에 각각 한 개 이상의 항목을 둔 상태에서 사용하세요. 테스트는 PocketBar를 재실행하고 마우스 클릭과 Esc를 보내며 메뉴 막대 일부분과 설정 창을 `build/ux-*.png`에 저장합니다. 테스트가 끝나면 일반 빌드로 돌아갑니다. 일반 빌드에서는 이 화면 검사를 실행하지 않습니다.
+일반 앱을 종료하고 구분선 왼쪽에 읽을 수 있는 아이콘 두 개 이상을 둔 상태에서 `zsh Tests/run.sh --all`을 실행합니다. 별도 테스트 앱이 마우스와 키보드를 조작하며 화면 일부를 `build/tests/ux-*.png`에 저장합니다.
 
 `zsh Tests/run.sh --menu-test`는 별도 프로세스에서 임시 메뉴를 생성하고 두 바에서 각각 클릭합니다. 메뉴가 열리는 동안과 원본을 다시 접은 뒤의 화면을 비교할 수 있습니다.
 

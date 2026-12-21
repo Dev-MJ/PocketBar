@@ -4,6 +4,12 @@
 
 PocketBar は macOS 27 用のメニューバーアプリです。ポケット型のボタンをクリックすると、隠したアイコンをメニューバーとその下の別バーに分けて表示します。macOS の言語設定に従い、韓国語、英語、日本語、中国語（簡体字・繁体字）に対応します。
 
+## インストール
+
+[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Apple Silicon と macOS 27 以降が必要です。ZIP 版はアドホック署名で公証されていないため、macOS が起動をブロックする場合があります。ソースを確認して Xcode でビルドする手順は下記をご覧ください。 ローカルでのアドホックビルドには `SIGN_IDENTITY=- ./build.sh` を使います。
+
 ## 初期設定
 
 1. `build/PocketBar.app` を開き、ポケット型のボタンを右クリックして「設定」を選びます。設定中は元のアイコンがすべて表示されます。
@@ -34,14 +40,14 @@ PocketBar を終了し、Xcode をインストールした Mac で実行しま�
 
 ```sh
 ./build.sh
-build/PocketBar.app/Contents/MacOS/PocketBar --check
+zsh Tests/unit.sh
 zsh Tests/localizations.sh
 open build/PocketBar.app
 ```
 
 署名は既定で Apple Development を使います。変更する場合は `SIGN_IDENTITY` を指定します。権限を維持するには証明書とバンドル ID を変えないでください。自己テストは一時項目と合成画像で折りたたみ、画像の切り抜き、配置、AXPress、復元を確認します。言語テストは 5 通りの設定で実行します。
 
-各グループに 1 個以上のアイコンを配置し、`zsh Tests/run.sh` を実行します。テストはアプリを再起動し、クリックと Esc を送り、メニューバーと設定の画像を `build/ux-*.png` に保存して通常版に戻します。通常版は画面テストを実行しません。
+PocketBar を終了し、区切り線の左に読み取れるアイコンを 2 個以上置いて `zsh Tests/run.sh --all` を実行します。専用テストアプリがマウスとキーボードを操作し、画面の一部を `build/tests/ux-*.png` に保存します。
 
 - `--menu-test` は別プロセスの一時メニューを両方のバーで確認します。
 - `--menu-test --window` はウインドウを開く項目を確認します。

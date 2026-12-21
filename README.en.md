@@ -4,6 +4,12 @@
 
 PocketBar groups hidden icons on macOS 27. Click the pocket button to show some icons in the menu bar and others in a separate bar below it. PocketBar follows your macOS language preferences and supports Korean, English, Japanese, Simplified Chinese and Traditional Chinese.
 
+## Install
+
+[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Apple Silicon and macOS 27 or later. The ZIP uses an ad hoc signature and is not notarized. macOS may block it. To review and build the source with Xcode, use the commands below. Use `SIGN_IDENTITY=- ./build.sh` for a local ad hoc build.
+
 ## Get started
 
 1. Open `build/PocketBar.app`. Right-click the pocket button and choose **Settings**. All original icons appear while you arrange them.
@@ -32,14 +38,14 @@ Quit PocketBar first. On a Mac with Xcode, run
 
 ```sh
 ./build.sh
-build/PocketBar.app/Contents/MacOS/PocketBar --check
+zsh Tests/unit.sh
 zsh Tests/localizations.sh
 open build/PocketBar.app
 ```
 
 Signing defaults to Apple Development. Set `SIGN_IDENTITY` to use another certificate. Keep the bundle ID and signing identity stable to preserve permissions. The self-check uses temporary items and synthetic images to test hiding, cropping, layout, AXPress and restoration. The localization test repeats it in all five locales.
 
-`zsh Tests/run.sh` requires at least one item in each group. It relaunches PocketBar, sends clicks and Esc, saves menu bar and settings screenshots to `build/ux-*.png`, then restores the regular build. The regular app does not run these UI tests.
+Quit PocketBar and place at least two accessible icons left of the divider. Run `zsh Tests/run.sh --all`. A separate test app controls the pointer and keyboard and saves partial screenshots to `build/tests/ux-*.png`.
 
 - `--menu-test` checks both bars with a temporary menu in another process.
 - `--menu-test --window` checks items that open windows.
