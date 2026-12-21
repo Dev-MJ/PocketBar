@@ -2,13 +2,17 @@
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-PocketBar 是適用於 macOS 27 的選單列 App。點一下口袋形按鈕，即可將隱藏的圖示分組顯示在選單列和下方的獨立列。介面會依照 macOS 的語言偏好設定顯示，支援韓文、英文、日文、簡體中文和繁體中文。
+PocketBar 是適用於 macOS 26 及後續版本的選單列 App。點一下口袋形按鈕，即可將隱藏的圖示分組顯示在選單列和下方的獨立列。介面會依照 macOS 的語言偏好設定顯示，支援韓文、英文、日文、簡體中文和繁體中文。
+
+| 收合 | 展開 |
+| :---: | :---: |
+| ![已將所選圖示收入口袋](docs/images/collapsed.png) | ![選單列顯示三個範例圖示，下方的獨立列顯示五個範例圖示](docs/images/expanded.png) |
 
 ## 安裝
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-需要 Apple Silicon 和 macOS 27 或更新版本。ZIP 版本使用臨時簽署，未經 Apple 公證，macOS 可能會阻止執行。可依下方說明檢查原始碼並用 Xcode 建置。 本機臨時簽署建置可執行 `SIGN_IDENTITY=- ./build.sh`。
+需要 Apple Silicon 和 macOS 26 或更新版本。ZIP 版本使用臨時簽署，未經 Apple 公證，macOS 可能會阻止執行。可依下方說明檢查原始碼並用 Xcode 建置。 本機臨時簽署建置可執行 `SIGN_IDENTITY=- ./build.sh`。
 
 ## 初次設定
 

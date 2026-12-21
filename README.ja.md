@@ -2,13 +2,17 @@
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-PocketBar は macOS 27 用のメニューバーアプリです。ポケット型のボタンをクリックすると、隠したアイコンをメニューバーとその下の別バーに分けて表示します。macOS の言語設定に従い、韓国語、英語、日本語、中国語（簡体字・繁体字）に対応します。
+PocketBar は macOS 26 以降向けのメニューバーアプリです。ポケット型のボタンをクリックすると、隠したアイコンをメニューバーとその下の別バーに分けて表示します。macOS の言語設定に従い、韓国語、英語、日本語、中国語（簡体字・繁体字）に対応します。
+
+| 折りたたみ時 | 展開時 |
+| :---: | :---: |
+| ![選択したアイコンをポケットに収納した状態](docs/images/collapsed.png) | ![サンプルアイコンをメニューバーに3個、下の別のバーに5個表示した状態](docs/images/expanded.png) |
 
 ## インストール
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Apple Silicon と macOS 27 以降が必要です。ZIP 版はアドホック署名で公証されていないため、macOS が起動をブロックする場合があります。ソースを確認して Xcode でビルドする手順は下記をご覧ください。 ローカルでのアドホックビルドには `SIGN_IDENTITY=- ./build.sh` を使います。
+Apple Silicon と macOS 26 以降が必要です。ZIP 版はアドホック署名で公証されていないため、macOS が起動をブロックする場合があります。ソースを確認して Xcode でビルドする手順は下記をご覧ください。 ローカルでのアドホックビルドには `SIGN_IDENTITY=- ./build.sh` を使います。
 
 ## 初期設定
 

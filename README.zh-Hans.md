@@ -2,13 +2,17 @@
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-PocketBar 是一款适用于 macOS 27 的菜单栏应用。点击口袋形按钮，隐藏的图标会分组显示在菜单栏和下方的独立栏中。界面跟随 macOS 的语言偏好设置，支持韩语、英语、日语、简体中文和繁体中文。
+PocketBar 是一款适用于 macOS 26 及更高版本的菜单栏应用。点击口袋形按钮，隐藏的图标会分组显示在菜单栏和下方的独立栏中。界面跟随 macOS 的语言偏好设置，支持韩语、英语、日语、简体中文和繁体中文。
+
+| 收起 | 展开 |
+| :---: | :---: |
+| ![所选图标已收入口袋](docs/images/collapsed.png) | ![菜单栏显示三个示例图标，下方的独立栏显示五个示例图标](docs/images/expanded.png) |
 
 ## 安装
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-需要 Apple Silicon 和 macOS 27 或更高版本。ZIP 版本使用临时签名，未经 Apple 公证，macOS 可能会阻止其运行。可按下方说明检查源码并用 Xcode 构建。 本地临时签名构建可运行 `SIGN_IDENTITY=- ./build.sh`。
+需要 Apple Silicon 和 macOS 26 或更高版本。ZIP 版本使用临时签名，未经 Apple 公证，macOS 可能会阻止其运行。可按下方说明检查源码并用 Xcode 构建。 本地临时签名构建可运行 `SIGN_IDENTITY=- ./build.sh`。
 
 ## 初次设置
 

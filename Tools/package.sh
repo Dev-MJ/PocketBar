@@ -7,7 +7,9 @@ mkdir -p build/releases
 stage=$(mktemp -d "$PWD/build/releases/stage.XXXXXX")
 app="$stage/PocketBar.app"
 archive="PocketBar-$version-macOS-arm64.zip"
-APP_PATH="$app" SIGN_IDENTITY=- POCKETBAR_TARGET=arm64-apple-macosx27.0 ./build.sh
+minimum=$(plutil -extract LSMinimumSystemVersion raw Info.plist)
+APP_PATH="$app" SIGN_IDENTITY=- POCKETBAR_TARGET="arm64-apple-macosx$minimum" ./build.sh
+test "$(vtool -show-build "$app/Contents/MacOS/PocketBar" | awk '$1 == "minos" {print $2}')" = "$minimum"
 codesign --verify --strict "$app"
 test "$(lipo -archs "$app/Contents/MacOS/PocketBar")" = arm64
 if strings "$app/Contents/MacOS/PocketBar" | grep -Eq -- '--(ux-test|check|menu-test|hover-test|refresh-test)|/Users/'; then

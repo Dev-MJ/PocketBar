@@ -7,8 +7,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 cp -R Resources/PocketBar.icns Resources/*.lproj "$app/Contents/Resources/"
-target=()
-if [[ -n "${POCKETBAR_TARGET:-}" ]]; then target=(-target "$POCKETBAR_TARGET"); fi
-swiftc "${target[@]}" -swift-version 5 -module-cache-path "$PWD/build/modules" -O Sources/*.swift -o "$app/Contents/MacOS/PocketBar"
+minimum=$(plutil -extract LSMinimumSystemVersion raw Info.plist)
+target=${POCKETBAR_TARGET:-$(uname -m)-apple-macosx$minimum}
+swiftc -target "$target" -swift-version 5 -module-cache-path "$PWD/build/modules" -O Sources/*.swift -o "$app/Contents/MacOS/PocketBar"
 codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"

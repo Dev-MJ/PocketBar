@@ -2,13 +2,17 @@
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-PocketBar groups hidden icons on macOS 27. Click the pocket button to show some icons in the menu bar and others in a separate bar below it. PocketBar follows your macOS language preferences and supports Korean, English, Japanese, Simplified Chinese and Traditional Chinese.
+PocketBar groups hidden icons on macOS 26 and later. Click the pocket button to show some icons in the menu bar and others in a separate bar below it. PocketBar follows your macOS language preferences and supports Korean, English, Japanese, Simplified Chinese and Traditional Chinese.
+
+| Collapsed | Expanded |
+| :---: | :---: |
+| ![Selected icons tucked into PocketBar](docs/images/collapsed.png) | ![Three sample icons in the menu bar and five in the separate bar below](docs/images/expanded.png) |
 
 ## Install
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Apple Silicon and macOS 27 or later. The ZIP uses an ad hoc signature and is not notarized. macOS may block it. To review and build the source with Xcode, use the commands below. Use `SIGN_IDENTITY=- ./build.sh` for a local ad hoc build.
+Apple Silicon and macOS 26 or later. The ZIP uses an ad hoc signature and is not notarized. macOS may block it. To review and build the source with Xcode, use the commands below. Use `SIGN_IDENTITY=- ./build.sh` for a local ad hoc build.
 
 ## Get started
 

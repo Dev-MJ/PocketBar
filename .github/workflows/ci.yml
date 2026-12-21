@@ -15,4 +15,15 @@ jobs:
       - name: Compile test harness without controlling the desktop
         run: SIGN_IDENTITY=- zsh Tests/build.sh
       - name: Build and verify application
-        run: SIGN_IDENTITY=- ./build.sh
+        run: zsh Tools/package.sh
+      - name: Check packaged app startup on macOS 26
+        run: |
+          sw_vers -productVersion
+          ditto -x -k build/releases/PocketBar-*-macOS-arm64.zip "$RUNNER_TEMP/launch"
+          app="$RUNNER_TEMP/launch/PocketBar.app"
+          codesign --verify --strict "$app"
+          "$app/Contents/MacOS/PocketBar" &
+          pid=$!
+          sleep 5
+          kill -0 "$pid"
+          kill "$pid"

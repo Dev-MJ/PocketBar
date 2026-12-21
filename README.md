@@ -2,13 +2,17 @@
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-macOS 27용 메뉴 막대 앱입니다. 접어 둔 항목을 주머니 버튼 한 번으로 메뉴 막대와 별도 바에 나눠 표시합니다. macOS 언어 설정에 따라 한국어, 영어, 일본어, 중국어 간체와 번체로 표시됩니다.
+macOS 26 이상에서 사용할 수 있는 메뉴 막대 앱입니다. 접어 둔 항목을 주머니 버튼 한 번으로 메뉴 막대와 별도 바에 나눠 표시합니다. macOS 언어 설정에 따라 한국어, 영어, 일본어, 중국어 간체와 번체로 표시됩니다.
+
+| 접힘 | 펼침 |
+| :---: | :---: |
+| ![선택한 아이콘을 주머니에 접어 둔 모습](docs/images/collapsed.png) | ![예시 아이콘 세 개가 메뉴 막대에, 다섯 개가 별도 바에 표시된 모습](docs/images/expanded.png) |
 
 ## 설치
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Apple Silicon, macOS 27 이상. ZIP은 임시 서명된 미공증 빌드로 macOS가 실행을 차단할 수 있습니다. 소스를 검토하고 Xcode로 직접 빌드하려면 아래 명령을 사용하세요. 임시 서명으로 로컬 빌드를 확인하려면 `SIGN_IDENTITY=- ./build.sh`를 실행합니다.
+Apple Silicon, macOS 26 이상. ZIP은 임시 서명된 미공증 빌드로 macOS가 실행을 차단할 수 있습니다. 소스를 검토하고 Xcode로 직접 빌드하려면 아래 명령을 사용하세요. 임시 서명으로 로컬 빌드를 확인하려면 `SIGN_IDENTITY=- ./build.sh`를 실행합니다.
 
 ## 처음 설정하기
 
