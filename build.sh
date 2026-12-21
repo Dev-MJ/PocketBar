@@ -3,10 +3,9 @@ set -eu
 cd "${0:A:h}"
 app=${APP_PATH:-build/PocketBar.app}
 identity=${SIGN_IDENTITY:-"Apple Development"}
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
-mkdir -p "$app/Contents/Resources"
 cp -R Resources/PocketBar.icns Resources/*.lproj "$app/Contents/Resources/"
 target=()
 if [[ -n "${POCKETBAR_TARGET:-}" ]]; then target=(-target "$POCKETBAR_TARGET"); fi
