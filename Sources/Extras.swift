@@ -28,7 +28,8 @@ struct Extra {
     let box = CGRect(
       x: (rect.minX - strip.minX) * sx, y: (rect.minY - strip.minY) * sy,
       width: rect.width * sx, height: rect.height * sy)
-    guard let pixels = image.cropping(to: box.integral) else { return nil }
+    guard let crop = image.cropping(to: box.integral), let pixels = IconTransparency.extract(crop)
+    else { return nil }
     let ratio = min(1, 22 / rect.height, 122 / rect.width)
     return NSImage(
       cgImage: pixels, size: NSSize(width: rect.width * ratio, height: rect.height * ratio))

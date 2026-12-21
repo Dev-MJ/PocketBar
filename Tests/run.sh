@@ -20,6 +20,8 @@ if [[ "${1:-}" == "--menu-test" ]]; then
   if [[ "${2:-}" == "--window" ]]; then args+=(--window); fi
   swiftc -parse-as-library -module-cache-path build/modules Tests/MenuFixture.swift -o build/MenuFixture
 fi
+swiftc -module-cache-path "$PWD/build/modules" Sources/IconTransparency.swift Tests/IconTransparencyTests.swift -o build/check-transparency
+build/check-transparency
 swiftc -D UX_TEST -swift-version 5 -module-cache-path "$PWD/build/modules" Sources/*.swift Tests/UX.swift -o build/ux-executable
 if pgrep -x PocketBar >/dev/null; then osascript -e 'tell application id "local.mj.PocketBar" to quit'; sleep 0.5; fi
 mv build/ux-executable "$app/Contents/MacOS/PocketBar"

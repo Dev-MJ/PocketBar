@@ -4,6 +4,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   let reveal = Reveal()
   let transition = BarTransition()
   let pocketIcon = PocketIcon()
+  let pocketPress = PocketPress()
+  let blankSpace = BlankSpace()
   var closingGroups = false
   var accessTimer: Timer?
   var settingsTimer: Timer?
@@ -25,7 +27,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     w.delegate = self
     return w
   }()
-  let toggle = NSStatusBar.system.statusItem(withLength: 24)
+  static let toggleWidth: CGFloat = 24
+  let toggle = NSStatusBar.system.statusItem(withLength: PocketBar.toggleWidth)
+  var inlineWidth: CGFloat = 0
   let spacer = NSStatusBar.system.statusItem(withLength: 0)
   let marker = NSStatusBar.system.statusItem(withLength: 12)
   let panel = NSPopover()
@@ -42,10 +46,18 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   func applicationDidFinishLaunching(_ notification: Notification) {
     for (item, name) in [(toggle, "Pocket"), (marker, "Boundary"), (spacer, "Space")] {
       if !testing { item.autosaveName = name }
-      item.button?.target = self
-      item.button?.action = #selector(click(_:))
-      item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
+    // These items reserve space only. Outside-click monitors handle dismissal.
+    for item in [marker, spacer] {
+      item.button?.isEnabled = false
+      (item.button?.cell as? NSButtonCell)?.highlightsBy = []
+      item.button?.setAccessibilityElement(false)
+    }
+    blankSpace.observe(spacer)
+    toggle.button?.target = self
+    toggle.button?.action = #selector(click)
+    toggle.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    if let button = toggle.button { pocketPress.install(on: button) }
     panel.delegate = self
     panel.behavior = .transient
     panel.animates = false
@@ -121,11 +133,17 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     pocketIcon.setExpanded(presenting || !folded, on: button)
     button.setAccessibilityLabel(presenting ? L("close.bar") : "PocketBar")
     button.toolTip = presenting ? L("collapse") : L("toggle.tip")
+    pocketPress.toolTip = button.toolTip
   }
 
   func update() {
     updateToggle()
+    blankSpace.active = folded && !revealing
     marker.button?.title = folded ? "" : "│"
+    for item in [marker, spacer] {
+      item.button?.window?.ignoresMouseEvents = true
+      item.button?.isHidden = folded || item === spacer
+    }
     marker.button?.toolTip = folded ? nil : L("divider.tip")
     if folded && !revealing {
       resize()
@@ -226,11 +244,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
-  @objc func click(_ sender: NSStatusBarButton) {
-    if sender !== toggle.button && folded {
-      if presenting { dismissGroups() }
-      return
-    }
+  @objc func click() {
     if NSApp.currentEvent?.type == .rightMouseUp {
       collapseTimer?.invalidate()
       let menu = NSMenu()
@@ -244,7 +258,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       ] {
         menu.addItem(withTitle: label, action: action, keyEquivalent: "").target = self
       }
-      menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: toggle.button)
+      menu.popUp(positioning: nil, at: NSPoint(x: inlineWidth, y: -4), in: toggle.button)
       restartCollapseTimer()
     } else if revealing {
       endReveal()
@@ -392,7 +406,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     controller.view = stack
     panel.contentViewController = controller
     panel.contentSize = stack.fittingSize
-    panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    let anchor = pocketIcon.pinnedView ?? button
+    panel.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
   }
 
   func check() {

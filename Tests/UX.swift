@@ -27,25 +27,47 @@ extension PocketBar {
           "UX %@ open=%d inline=%d popover=%d folded=%d", name, presenting ? 1 : 0,
           inlineBar?.isVisible == true ? 1 : 0, panel.isShown ? 1 : 0, folded ? 1 : 0)
       }
-      @MainActor func click(_ option: Bool = false, offset: CGFloat = 0) async {
-        guard toggle.button?.window?.frame == frame else { exit(21) }
+      @MainActor func click(_ option: Bool = false, offset: CGFloat = 0, heldShot: String? = nil)
+        async
+      {
+        guard let current = toggle.button?.window?.frame, current.maxX == frame.maxX,
+          current.midY == frame.midY
+        else { exit(21) }
+        if offset != 0 {
+          guard let empty = spacer.button?.window?.frame,
+            empty.contains(NSPoint(x: point.x + offset, y: frame.midY))
+          else { exit(43) }
+        }
         for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
           let e = CGEvent(
             mouseEventSource: nil, mouseType: kind,
             mouseCursorPosition: CGPoint(x: point.x + offset, y: point.y), mouseButton: .left)!
           e.flags = option ? .maskAlternate : []
           e.post(tap: .cghidEventTap)
+          if kind == .leftMouseDown, let heldShot {
+            await wait(offset == 0 ? 550 : 140)
+            await shot(heldShot)
+          }
           await wait(25)
         }
       }
+      for item in [marker, spacer] {
+        guard item.button?.isEnabled != true, item.button?.action == nil else { exit(41) }
+      }
       await shot("start")
-      await click()
+      await click(offset: -145, heldShot: "blankHeld")
+      guard folded && !presenting && !panel.isShown else { exit(42) }
+      await click(heldShot: "pocketHeld")
       await shot("opening", true)
       await wait(60)
       await shot("openingMid", true)
       await wait(250)
       await shot("both", true)
-      await click()
+      guard panel.isShown, let bar = inlineBar,
+        bar.frame.maxX == frame.minX, let left = spacer.button?.window?.frame.maxX,
+        left <= bar.frame.minX
+      else { exit(44) }
+      await click(heldShot: "openHeld")
       await shot("closing", true)
       await wait(40)
       await shot("closingMid", true)
@@ -61,6 +83,7 @@ extension PocketBar {
       await shot("reopened", true)
       guard presenting && !closingGroups else { exit(29) }
       dismissGroups(animated: false)
+      await wait(350)
       await click()
       await wait(270)
       if presenting {
@@ -73,6 +96,7 @@ extension PocketBar {
       await shot("escape", true)
       guard presenting else { exit(26) }
       dismissGroups(animated: false)
+      await wait(350)
       await click()
       await wait(40)
       await click()
@@ -81,7 +105,7 @@ extension PocketBar {
       if !presenting { await click() }
       await wait(250)
       if presenting && !hits.isEmpty && (inlineBar?.frame.width ?? 0) < 115 {
-        await click(false, offset: -145)
+        await click(offset: -145, heldShot: "outsideHeld")
         await wait(200)
         await shot("outside", true)
         guard !presenting && folded else { exit(27) }
@@ -103,7 +127,7 @@ extension PocketBar {
       await wait(180)
       await shot("onlyInline")
       await click()
-      await wait(200)
+      await wait(500)
       guard !presenting && inlineBar == nil else { exit(25) }
       menuKeys = original
       await click(true)
@@ -129,6 +153,18 @@ extension PocketBar {
       await wait(550)
       await shot("foldEnd")
       guard reveal.visibleFrame == nil else { exit(30) }
+      for type in [CGEventType.rightMouseDown, .rightMouseUp] {
+        CGEvent(
+          mouseEventSource: nil, mouseType: type, mouseCursorPosition: point,
+          mouseButton: .right)?.post(tap: .cghidEventTap)
+        await wait(100)
+      }
+      await wait(200)
+      await shot("context", true)
+      for down in [true, false] {
+        CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap)
+      }
+      await wait(200)
       settings()
       for _ in 0..<60 {
         if preferences.isVisible { break }

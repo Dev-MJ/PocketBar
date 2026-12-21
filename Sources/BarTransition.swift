@@ -3,6 +3,7 @@ import Cocoa
 /// One reversible timeline for the status icons and the popover. The status
 /// item stays fixed so the second click always hits the same button.
 final class BarTransition {
+  var iconDelay: CGFloat = 0
   var onProgress: ((CGFloat) -> Void)?
   private var timer: Timer?
   private var progress: CGFloat = 0
@@ -58,7 +59,8 @@ final class BarTransition {
     let stagger: CGFloat = icons.count > 1 ? 0.42 : 0
     for (i, icon) in icons.enumerated() {
       let offset = stagger * CGFloat(i) / CGFloat(max(1, icons.count - 1))
-      let fraction = min(1, max(0, (amount - offset) / (1 - stagger)))
+      let travel = max(0, (amount - iconDelay) / (1 - iconDelay))
+      let fraction = min(1, max(0, (travel - offset) / (1 - stagger)))
       let visible = 1 - pow(1 - fraction, 2)
       icon.alphaValue = visible
       icon.layer?.setAffineTransform(CGAffineTransform(translationX: 7 * (1 - visible), y: 0))

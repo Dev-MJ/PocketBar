@@ -6,13 +6,61 @@ final class PocketIcon {
   private let motion = BarTransition()
   private var target: Bool?
 
+  private var pin: MenuStripPanel?
+  private var index = 0
+  private var revision = 0
+
+  // MenuBarAgent animates a resized status item from its previous origin.
+  // Display only the glyph at the original location while space is reserved.
+  func pin(to button: NSStatusBarButton) {
+    revision += 1
+    guard pin == nil, let window = button.window else { return }
+    let frame = window.frame
+    let panel = MenuStripPanel(
+      contentRect: frame, styleMask: [.nonactivatingPanel, .borderless],
+      backing: .buffered, defer: false)
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = false
+    panel.animationBehavior = .none
+    panel.ignoresMouseEvents = true
+    panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
+    let view = NSImageView(frame: CGRect(origin: .zero, size: frame.size))
+    view.appearance = button.effectiveAppearance
+    view.contentTintColor = .labelColor
+    view.image = Self.frames[index]
+    panel.contentView = view
+    panel.setFrame(frame, display: false)
+    pin = panel
+    button.image = nil
+    panel.orderFrontRegardless()
+  }
+
+  var pinnedView: NSView? { pin?.contentView }
+
+  func unpin(from button: NSStatusBarButton) {
+    revision += 1
+    let expected = revision
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) { [weak self] in
+      guard let self, revision == expected else { return }
+      button.image = Self.frames[index]
+      pin?.orderOut(nil)
+      pin = nil
+    }
+  }
+
   func setExpanded(_ expanded: Bool, on button: NSStatusBarButton) {
     guard target != expanded else { return }
     if target == nil {
       motion.attach(strip: nil, content: nil, initiallyOpen: expanded)
-      motion.onProgress = { [weak button] progress in
-        let index = Int((progress * CGFloat(Self.frames.count - 1)).rounded())
-        if button?.image !== Self.frames[index] { button?.image = Self.frames[index] }
+      motion.onProgress = { [weak self, weak button] progress in
+        guard let self else { return }
+        index = Int((progress * CGFloat(Self.frames.count - 1)).rounded())
+        if let view = pin?.contentView as? NSImageView {
+          view.image = Self.frames[index]
+        } else if button?.image !== Self.frames[index] {
+          button?.image = Self.frames[index]
+        }
       }
     }
     target = expanded

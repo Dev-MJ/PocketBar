@@ -5,8 +5,16 @@ extension PocketBar {
     extras.indices.filter { menuKeys.contains(extras[$0].key) }
   }
 
-  // Never resize the status item. MenuBarAgent animates its contents from
-  // the old origin and delivers the next click through a different window.
+  // Make room in the real status area so adjacent items stay visible.
+  // Keep the pocket glyph at the right edge as the item grows to the left.
+  private func reserveInlineSpace(_ width: CGFloat) {
+    guard inlineWidth != width, let button = toggle.button else { return }
+    inlineWidth = width
+    if width > 0 { pocketIcon.pin(to: button) }
+    toggle.length = Self.toggleWidth + width
+    if width == 0 { pocketIcon.unpin(from: button) }
+  }
+
   func presentGroups() {
     guard !presenting, folded, let button = toggle.button,
       let anchor = button.window, let screen = anchor.screen
@@ -20,7 +28,7 @@ extension PocketBar {
       restartCollapseTimer()
       return
     }
-    let right = anchor.frame.minX
+    let right = pocketIcon.pinnedView?.window?.frame.minX ?? anchor.frame.minX
     let budget = min(480, screen.frame.width * 0.28, max(0, right - screen.frame.minX))
     var width: CGFloat = 0
     for i in nativeIndices {
@@ -30,6 +38,9 @@ extension PocketBar {
       width += w
     }
     if width > 0 {
+      if spacer.button?.window?.frame.maxX != right {
+        reserveInlineSpace(width)
+      }
       let frame = CGRect(
         x: right - width, y: anchor.frame.minY, width: width, height: anchor.frame.height)
       let bar = MenuStripPanel(
@@ -60,6 +71,7 @@ extension PocketBar {
       inlineBar = bar
     }
     if extras.isEmpty || hits.count < extras.count { show() }
+    transition.iconDelay = inlineWidth > 0 ? 0.55 : 0
     transition.attach(
       strip: inlineBar, content: panel.isShown ? panel.contentViewController?.view : nil)
     transition.run(opening: true)
@@ -71,7 +83,7 @@ extension PocketBar {
   private func observeOutsideClicks() {
     let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
     // The status button may receive the same click via MenuBarAgent on mouse-up.
-    // Leave its frame alone so the toggle cannot close and immediately reopen.
+    // Ignore clicks inside the toggle so the mouse-up cannot reopen it.
     if let monitor = NSEvent.addGlobalMonitorForEvents(
       matching: clicks,
       handler: { [weak self] _ in
@@ -87,7 +99,7 @@ extension PocketBar {
       matching: clicks,
       handler: { [weak self] event in
         guard let self, self.presenting, !self.trackingMenu, let window = event.window,
-          window !== self.toggle.button?.window
+          window !== self.toggle.button?.window, window !== self.pocketPress.window
         else { return event }
         if window === self.inlineBar || window === self.panel.contentViewController?.view.window {
           var hit = window.contentView?.hitTest(event.locationInWindow)
@@ -168,6 +180,7 @@ extension PocketBar {
     hits.removeAll()
     inlineBar?.orderOut(nil)
     inlineBar = nil
+    reserveInlineSpace(0)
     if panel.isShown { panel.close() }
     transition.reset()
   }

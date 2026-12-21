@@ -22,7 +22,7 @@ PocketBar groups hidden icons on macOS 27. Click the pocket button to show some 
 
 ## Privacy and limitations
 
-PocketBar takes snapshots of the menu bar when opening Settings, updating the list or collapsing icons. Expand and collapse again to refresh changed icons. A snapshot may include the background. Missing captures fall back to app icons. Hover for names. PocketBar captures the empty strip after collapse and may capture the area again during direct activation to mask system movement. It uses the system transition with Reduce Motion or without a background image. Images stay in memory and are never saved or transmitted. No audio is recorded.
+PocketBar takes snapshots of the menu bar when opening Settings, updating the list or collapsing icons. Expand and collapse again to refresh changed icons. PocketBar samples the colors above and below each icon to remove the menu bar background. Details with little contrast may fade. Missing captures fall back to app icons. Hover for names. PocketBar captures the empty strip after collapse and may capture the area again during direct activation to mask system movement. It uses the system transition with Reduce Motion or without a background image. Images stay in memory and are never saved or transmitted. No audio is recorded.
 
 Two blank status items hide the left group without reordering the originals. Results vary by display layout and macOS version. Placement uses app identity, AXIdentifier and occurrence order. Identical items may swap settings when reordered. Fixed, offscreen or inaccessible items may be missing or fail to open.
 
