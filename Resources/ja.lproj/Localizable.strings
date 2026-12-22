@@ -53,3 +53,4 @@
 "tint.auto" = "自動（外観に合わせる）";
 "tint.original" = "元の色";
 "tint.custom" = "カスタム";
+"update.available" = "v%@ にアップデート…";

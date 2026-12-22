@@ -53,3 +53,4 @@
 "tint.auto" = "自动（匹配外观）";
 "tint.original" = "原始颜色";
 "tint.custom" = "自定义";
+"update.available" = "更新到 v%@…";

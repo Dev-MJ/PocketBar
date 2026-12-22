@@ -6,6 +6,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   let pocketIcon = PocketIcon()
   let pocketPress = PocketPress()
   let blankSpace = BlankSpace()
+  let updateChecker = UpdateChecker()
+  var availableUpdate: UpdateInfo?
   var closingGroups = false
   var displayRefresh: DispatchWorkItem?
   weak var loginCheckbox: NSButton?
@@ -87,12 +89,16 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(displayChanged),
       name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(didWake),
+      name: NSWorkspace.didWakeNotification, object: nil)
     if let window = toggle.button?.window {
       NotificationCenter.default.addObserver(
         self, selector: #selector(displayChanged), name: NSWindow.didChangeScreenNotification,
         object: window)
     }
     update()
+    if !testing { startUpdateChecks() }
     #if UX_TEST
       if testing {
         menuKeys = []
@@ -304,10 +310,46 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
+  private var currentAppVersion: String {
+    Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+  }
+
+  private func startUpdateChecks() {
+    updateChecker.start(currentVersion: currentAppVersion) { [weak self] info in
+      self?.applyAvailableUpdate(info)
+    }
+  }
+
+  @objc private func didWake() {
+    guard !testing else { return }
+    updateChecker.checkIfStale(currentVersion: currentAppVersion) { [weak self] info in
+      self?.applyAvailableUpdate(info)
+    }
+  }
+
+  private func applyAvailableUpdate(_ info: UpdateInfo?) {
+    availableUpdate = info
+    if let button = toggle.button {
+      pocketIcon.setUpdateAvailable(info != nil, on: button)
+    }
+  }
+
+  @objc func openUpdate() {
+    guard let url = availableUpdate?.url else { return }
+    NSWorkspace.shared.open(url)
+  }
+
   @objc func click() {
     if NSApp.currentEvent?.type == .rightMouseUp {
       collapseTimer?.invalidate()
       let menu = NSMenu()
+      if let update = availableUpdate {
+        let item = menu.addItem(
+          withTitle: L("update.available", update.version), action: #selector(openUpdate),
+          keyEquivalent: "")
+        item.target = self
+        menu.addItem(.separator())
+      }
       for (label, action) in [
         (L("settings"), #selector(settings)),
         (

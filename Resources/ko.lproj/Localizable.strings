@@ -53,3 +53,4 @@
 "tint.auto" = "자동 (테마 맞춤)";
 "tint.original" = "원본 색상";
 "tint.custom" = "직접 선택";
+"update.available" = "업데이트하기 (v%@)…";

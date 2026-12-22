@@ -53,3 +53,4 @@
 "tint.auto" = "自動（符合外觀）";
 "tint.original" = "原始顏色";
 "tint.custom" = "自訂";
+"update.available" = "更新至 v%@…";

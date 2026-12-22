@@ -53,3 +53,4 @@
 "tint.auto" = "Automatic";
 "tint.original" = "Original";
 "tint.custom" = "Custom";
+"update.available" = "Update to v%@…";

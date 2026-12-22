@@ -8,24 +8,54 @@ final class PocketIcon {
 
   private var index = 0
   private var leadingSpace: CGFloat = 0
+  private var updateAvailable = false
+  private let updateDot: BadgeDot = {
+    let view = BadgeDot(frame: NSRect(x: 0, y: 0, width: 6, height: 6))
+    view.wantsLayer = true
+    view.layer?.backgroundColor = NSColor.systemYellow.cgColor
+    view.layer?.cornerRadius = 3
+    view.layer?.borderWidth = 0.6
+    view.layer?.borderColor = NSColor.black.withAlphaComponent(0.35).cgColor
+    view.isHidden = true
+    return view
+  }()
 
   // MenuBarAgent mirrors the native status image to other menu bars.
   // Keep it populated even while the slot widens to accommodate inline items.
   func render(on button: NSStatusBarButton, leadingSpace: CGFloat) {
     self.leadingSpace = leadingSpace
     let glyph = Self.frames[index]
-    guard leadingSpace > 0 else {
+    if leadingSpace > 0 {
+      let size = NSSize(width: leadingSpace + glyph.size.width, height: glyph.size.height)
+      let image = NSImage(size: size, flipped: false) { _ in
+        glyph.draw(
+          at: NSPoint(x: leadingSpace, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
+        return true
+      }
+      image.isTemplate = true
+      button.image = image
+    } else {
       button.image = glyph
-      return
     }
-    let size = NSSize(width: leadingSpace + glyph.size.width, height: glyph.size.height)
-    let image = NSImage(size: size, flipped: false) { _ in
-      glyph.draw(
-        at: NSPoint(x: leadingSpace, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
-      return true
+    syncUpdateDot(on: button)
+  }
+
+  func setUpdateAvailable(_ available: Bool, on button: NSStatusBarButton) {
+    updateAvailable = available
+    syncUpdateDot(on: button)
+  }
+
+  private func syncUpdateDot(on button: NSStatusBarButton) {
+    if updateDot.superview !== button {
+      button.addSubview(updateDot)
     }
-    image.isTemplate = true
-    button.image = image
+    let dotSize: CGFloat = 6
+    let width = max(button.bounds.width, leadingSpace + 24)
+    let height = max(button.bounds.height, 22)
+    let x = width - dotSize - 1.5
+    let y = button.isFlipped ? 2.5 : (height - dotSize - 2.5)
+    updateDot.frame = NSRect(x: x, y: y, width: dotSize, height: dotSize)
+    updateDot.isHidden = !updateAvailable
   }
 
   func setExpanded(_ expanded: Bool, on button: NSStatusBarButton) {
@@ -79,4 +109,8 @@ final class PocketIcon {
     image.isTemplate = true
     return image
   }
+}
+
+private final class BadgeDot: NSView {
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
