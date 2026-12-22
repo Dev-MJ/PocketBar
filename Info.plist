@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
-<key>CFBundleIdentifier</key><string>local.mj.PocketBar</string>
+<key>CFBundleIdentifier</key><string>com.mj.pocketbar</string>
 <key>CFBundleExecutable</key><string>PocketBar</string>
 <key>CFBundleIconFile</key><string>PocketBar.icns</string>
 <key>CFBundleName</key><string>PocketBar</string>
