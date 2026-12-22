@@ -49,3 +49,7 @@
 "permission.request" = "请求授权";
 "permission.running" = "正在运行的应用 · %@";
 "permission.retry" = "如果已开启，请退出并重新打开下方路径中的应用。签名更改后可能需要重新授权。";
+"tint" = "独立栏图标颜色";
+"tint.auto" = "自动（匹配外观）";
+"tint.original" = "原始颜色";
+"tint.custom" = "自定义";

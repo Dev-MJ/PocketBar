@@ -49,3 +49,7 @@
 "permission.request" = "要求授權";
 "permission.running" = "執行中的 App · %@";
 "permission.retry" = "如果已開啟，請結束並重新開啟下方路徑中的 App。簽署變更後可能需要重新授權。";
+"tint" = "獨立列圖示顏色";
+"tint.auto" = "自動（符合外觀）";
+"tint.original" = "原始顏色";
+"tint.custom" = "自訂";

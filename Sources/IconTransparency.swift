@@ -109,4 +109,34 @@ enum IconTransparency {
     }
     return context.makeImage()
   }
+
+  // Distinguish single-ink template glyphs from multicolor app icons so tinting
+  // improves dark/light contrast without flattening colorful logos or badges.
+  static func isMonochrome(_ image: CGImage) -> Bool {
+    let w = image.width
+    let h = image.height
+    guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let context = CGContext(
+        data: nil, width: w, height: h, bitsPerComponent: 8,
+        bytesPerRow: 4 * w, space: space,
+        bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue
+          | CGImageAlphaInfo.premultipliedLast.rawValue),
+      let data = context.data?.assumingMemoryBound(to: UInt8.self)
+    else { return false }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    var total = 0
+    var colored = 0
+    for i in 0..<(w * h) {
+      let alpha = Int(data[4 * i + 3])
+      guard alpha >= 32 else { continue }
+      total += 1
+      let r = Int(data[4 * i])
+      let g = Int(data[4 * i + 1])
+      let b = Int(data[4 * i + 2])
+      let spread = max(r, g, b) - min(r, g, b)
+      if spread * 255 > 28 * alpha { colored += 1 }
+    }
+    guard total > 0 else { return false }
+    return colored * 100 < total * 8
+  }
 }

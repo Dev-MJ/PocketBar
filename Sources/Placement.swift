@@ -175,6 +175,29 @@ extension PocketBar {
     restartCollapseTimer()
   }
 
+  @objc func changeTintMode(_ sender: NSPopUpButton) {
+    guard let tag = sender.selectedItem?.tag, IconTintMode.allCases.indices.contains(tag) else {
+      return
+    }
+    iconTintMode = IconTintMode.allCases[tag]
+    if !testing { IconTint.saveMode(iconTintMode) }
+    tintColorWell?.isHidden = iconTintMode != .custom
+    refreshPreviewTint()
+  }
+
+  @objc func changeTintColor(_ sender: NSColorWell) {
+    iconTintColor = sender.color
+    if !testing { IconTint.saveColor(iconTintColor) }
+    refreshPreviewTint()
+  }
+
+  private func refreshPreviewTint() {
+    for (view, item) in previewViews {
+      view.image = item.extraBarImage(mode: iconTintMode)
+      view.contentTintColor = item.extraBarTintColor(mode: iconTintMode, customColor: iconTintColor)
+    }
+  }
+
   func dismissGroups(animated: Bool = true) {
     if closingGroups && animated { return }
     for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
@@ -277,6 +300,7 @@ extension PocketBar {
     } else if extras.contains(where: { $0.snapshot == nil }) {
       text(L("location.fallback"))
     }
+    previewViews.removeAll()
     if !extras.isEmpty {
       let scroll = NSScrollView()
       scroll.hasVerticalScroller = extras.count > 7
@@ -287,7 +311,10 @@ extension PocketBar {
       for (i, item) in extras.enumerated() {
         let y = height - 44 * (i + 1)
         let preview = NSImageView(frame: NSRect(x: 0, y: y + 7, width: 50, height: 30))
-        preview.image = item.displayImage
+        preview.image = item.extraBarImage(mode: iconTintMode)
+        preview.contentTintColor = item.extraBarTintColor(
+          mode: iconTintMode, customColor: iconTintColor)
+        previewViews.append((preview, item))
         list.addSubview(preview)
         let name = NSTextField(labelWithString: item.name)
         name.lineBreakMode = .byTruncatingTail
@@ -323,6 +350,28 @@ extension PocketBar {
     interval.action = #selector(changeCollapseInterval(_:))
     timing.addArrangedSubview(interval)
     root.addArrangedSubview(timing)
+    let tintRow = NSStackView()
+    tintRow.alignment = .centerY
+    tintRow.addArrangedSubview(NSTextField(labelWithString: L("tint")))
+    let tintMenu = NSPopUpButton()
+    for (index, mode) in IconTintMode.allCases.enumerated() {
+      tintMenu.addItem(withTitle: mode.title)
+      tintMenu.lastItem?.tag = index
+    }
+    tintMenu.selectItem(withTag: IconTintMode.allCases.firstIndex(of: iconTintMode) ?? 0)
+    tintMenu.target = self
+    tintMenu.action = #selector(changeTintMode(_:))
+    tintRow.addArrangedSubview(tintMenu)
+    let colorWell = NSColorWell()
+    colorWell.color = iconTintColor
+    colorWell.target = self
+    colorWell.action = #selector(changeTintColor(_:))
+    colorWell.isHidden = iconTintMode != .custom
+    colorWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
+    colorWell.heightAnchor.constraint(equalToConstant: 24).isActive = true
+    tintColorWell = colorWell
+    tintRow.addArrangedSubview(colorWell)
+    root.addArrangedSubview(tintRow)
     root.addArrangedSubview(loginItemControls())
     let actions = NSStackView()
     actions.widthAnchor.constraint(greaterThanOrEqualToConstant: 460).isActive = true

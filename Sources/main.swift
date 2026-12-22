@@ -21,6 +21,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var clickMonitors = [Any]()
   var collapseTimer: Timer?
   var collapseSeconds = UserDefaults.standard.object(forKey: "collapseSeconds") as? Int ?? 10
+  var iconTintMode = IconTint.loadMode()
+  var iconTintColor = IconTint.loadColor()
+  weak var tintColorWell: NSColorWell?
+  var previewViews = [(NSImageView, Extra)]()
   var inlineBar: MenuStripPanel?
   var returnToFolded = false
   lazy var preferences: NSWindow = {
@@ -412,7 +416,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         }
         used += w + 4
         let cell = IconButton(title: "", target: self, action: #selector(activate(_:)))
-        cell.image = extra.displayImage
+        cell.image = extra.extraBarImage(mode: iconTintMode)
+        cell.contentTintColor = extra.extraBarTintColor(
+          mode: iconTintMode, customColor: iconTintColor)
         cell.imagePosition = .imageOnly
         cell.bezelStyle = .regularSquare
         cell.isBordered = false

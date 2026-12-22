@@ -49,3 +49,7 @@
 "permission.request" = "アクセスを要求";
 "permission.running" = "実行中のアプリ · %@";
 "permission.retry" = "すでにオンの場合は、下記のアプリを終了して開き直してください。署名が変わると再度許可が必要な場合があります。";
+"tint" = "別バーのアイコン色";
+"tint.auto" = "自動（外観に合わせる）";
+"tint.original" = "元の色";
+"tint.custom" = "カスタム";

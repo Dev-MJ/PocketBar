@@ -7,6 +7,7 @@ struct Extra {
   let key: String
   let rect: CGRect
   var snapshot: NSImage?
+  var isMonochrome = false
   var appIcon: NSImage?
   var menuElement: AXUIElement?
   var displayImage: NSImage {
@@ -17,11 +18,29 @@ struct Extra {
     fallback.size = NSSize(width: 20, height: 20)
     return fallback
   }
+
+  func extraBarImage(mode: IconTintMode) -> NSImage {
+    guard let snapshot else { return displayImage }
+    let image = (snapshot.copy() as? NSImage) ?? snapshot
+    image.isTemplate = isMonochrome && mode != .original
+    return image
+  }
+
+  func extraBarTintColor(mode: IconTintMode, customColor: NSColor) -> NSColor? {
+    guard snapshot != nil, isMonochrome, mode == .custom else { return nil }
+    return customColor
+  }
   var x: CGFloat { rect.minX }
   var width: CGFloat { min(130, max(34, ceil(snapshot?.size.width ?? 24) + 8)) }
 
   // Keep only individual crops in memory. Never request access while scanning.
   static func crop(_ image: CGImage, in strip: CGRect, for rect: CGRect) -> NSImage? {
+    cropSnapshot(image, in: strip, for: rect)?.image
+  }
+
+  static func cropSnapshot(_ image: CGImage, in strip: CGRect, for rect: CGRect) -> (
+    image: NSImage, monochrome: Bool
+  )? {
     guard strip.contains(rect), !rect.isEmpty else { return nil }
     let sx = CGFloat(image.width) / strip.width
     let sy = CGFloat(image.height) / strip.height
@@ -31,8 +50,9 @@ struct Extra {
     guard let crop = image.cropping(to: box.integral), let pixels = IconTransparency.extract(crop)
     else { return nil }
     let ratio = min(1, 22 / rect.height, 122 / rect.width)
-    return NSImage(
+    let snapshot = NSImage(
       cgImage: pixels, size: NSSize(width: rect.width * ratio, height: rect.height * ratio))
+    return (snapshot, IconTransparency.isMonochrome(pixels))
   }
 
   static func capture(_ source: [Extra], screen: CGRect, completion: @escaping ([Extra]) -> Void) {
@@ -50,7 +70,11 @@ struct Extra {
         var result = source
         if let image {
           for i in result.indices {
-            result[i].snapshot = crop(image, in: strip, for: result[i].rect.intersection(strip))
+            if let cropped = cropSnapshot(image, in: strip, for: result[i].rect.intersection(strip))
+            {
+              result[i].snapshot = cropped.image
+              result[i].isMonochrome = cropped.monochrome
+            }
           }
         }
         completion(result)

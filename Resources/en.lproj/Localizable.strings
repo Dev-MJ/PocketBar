@@ -49,3 +49,7 @@
 "permission.request" = "Request Access";
 "permission.running" = "Running app · %@";
 "permission.retry" = "If it’s already on, quit and reopen the app at the path below. A signing change may require granting access again.";
+"tint" = "Extra bar icon color";
+"tint.auto" = "Automatic";
+"tint.original" = "Original";
+"tint.custom" = "Custom";

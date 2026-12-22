@@ -74,6 +74,23 @@ struct IconTransparencyTests {
     }
     print("Residual background pixels: \(noise)")
     precondition(noise == 0)
+    precondition(IconTransparency.isMonochrome(result))
+
+    // A colorful glyph should not be treated as monochrome.
+    let colorful = CGContext(
+      data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128, space: space,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    colorful.setFillColor(red: 0.15, green: 0.55, blue: 0.95, alpha: 1)
+    colorful.fill(CGRect(x: 8, y: 8, width: 16, height: 16))
+    precondition(!IconTransparency.isMonochrome(colorful.makeImage()!))
+
+    // A dark monochrome glyph on transparent background must be detected as monochrome.
+    let dark = CGContext(
+      data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128, space: space,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    dark.setFillColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1)
+    dark.fill(CGRect(x: 8, y: 8, width: 16, height: 16))
+    precondition(IconTransparency.isMonochrome(dark.makeImage()!))
     print("Icon transparency and edge colors verified")
   }
 }

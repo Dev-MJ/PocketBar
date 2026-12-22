@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.2
+
+- Add an Extra Bar icon color setting (Automatic, Original, or Custom color picker) so monochrome icons remain legible in both Dark Mode and Light Mode while preserving multicolor icons.
+
 ## 0.0.1
 
 - Keep the native pocket icon visible during expansion and refresh its position when displays or Spaces change.

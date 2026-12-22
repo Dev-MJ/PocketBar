@@ -49,3 +49,7 @@
 "permission.request" = "macOS에 권한 요청";
 "permission.running" = "실행 중인 앱 · %@";
 "permission.retry" = "이미 켜져 있다면 아래 경로의 앱을 종료한 뒤 다시 열어 주세요. 서명이 바뀌면 해당 앱에 권한을 다시 허용해야 할 수 있어요.";
+"tint" = "별도 바 아이콘 색상";
+"tint.auto" = "자동 (테마 맞춤)";
+"tint.original" = "원본 색상";
+"tint.custom" = "직접 선택";
