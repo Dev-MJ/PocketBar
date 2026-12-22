@@ -4,6 +4,7 @@
 
 - Add an Extra Bar icon color setting (Automatic, Original, or Custom color picker) so monochrome icons remain legible in both Dark Mode and Light Mode while preserving multicolor icons.
 - Periodically check GitHub Releases for newer versions, show a small yellow badge on the pocket icon when an update is available, and add an Update item to the right-click menu that opens the release page.
+- Fix inline menu bar placement falling back to the Extra Bar when the spacer is pushed behind a notch or onto another display.
 
 ## 0.0.1
 

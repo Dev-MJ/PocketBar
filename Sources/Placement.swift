@@ -40,20 +40,27 @@ extension PocketBar {
       return
     }
     let right = anchor.frame.minX
+    let leftBoundary = blankSpace.leftBoundary(on: screen)
     // Keep the existing status items between the spacer and the pocket clear
     // of the active application's menus and the camera housing as they shift.
-    let spacerEdge = spacer.button?.window?.frame.maxX ?? right
-    let available = min(right, spacerEdge) - blankSpace.leftBoundary(on: screen)
-    let budget = min(480, screen.frame.width * 0.28, max(0, available))
+    let spacerEdge: CGFloat? = {
+      guard let spacerWindow = spacer.button?.window, spacerWindow.screen === screen,
+        spacerWindow.isVisible, spacerWindow.frame.maxY == screen.frame.maxY
+      else { return nil }
+      return spacerWindow.frame.maxX
+    }()
+    let layout = CaptureBounds.inlineBudget(
+      screenWidth: screen.frame.width, right: right, leftBoundary: leftBoundary,
+      spacerEdge: spacerEdge)
     var width: CGFloat = 0
     for i in nativeIndices {
       let w = extras[i].width
-      guard width + w <= budget else { continue }
+      guard width + w <= layout.budget else { continue }
       hits[i] = CGRect(x: width, y: 0, width: w, height: anchor.frame.height)
       width += w
     }
     if width > 0 {
-      if spacerEdge != right {
+      if layout.reserveSpace {
         reserveInlineSpace(width)
       }
       let frame = CGRect(
