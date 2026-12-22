@@ -13,7 +13,7 @@ final class BlankSpace: NSObject {
     panel.backgroundColor = NSColor.black.withAlphaComponent(0.001)
     panel.animationBehavior = .none
     panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-    panel.collectionBehavior = [.transient, .fullScreenAuxiliary, .ignoresCycle]
+    panel.collectionBehavior = [.canJoinAllSpaces, .transient, .fullScreenAuxiliary, .ignoresCycle]
     panel.setAccessibilityElement(false)
     return panel
   }()
@@ -48,7 +48,7 @@ final class BlankSpace: NSObject {
 
   // A long application menu can extend over the spacer. Leave those menus
   // clickable, and use only the right half until their bounds are known.
-  @objc private func refreshMenu() {
+  @objc func refreshMenu() {
     guard active else { return }
     menuEnd = nil
     sync()

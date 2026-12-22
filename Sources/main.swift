@@ -7,6 +7,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   let pocketPress = PocketPress()
   let blankSpace = BlankSpace()
   var closingGroups = false
+  var displayRefresh: DispatchWorkItem?
   weak var loginCheckbox: NSButton?
   weak var loginSettings: NSButton?
   var accessTimer: Timer?
@@ -39,6 +40,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var revealing = false
   var folded = false
   var scanning = false
+  private var scannedWithAccess = false
+  private var scannedWithCapture = false
   var generation = 0
   #if UX_TEST
     let testing = CommandLine.arguments.contains("--check")
@@ -67,15 +70,24 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       pocketPress.install(on: button)
       if let window = button.window {
         NotificationCenter.default.addObserver(
-          self, selector: #selector(alignInlineBar), name: NSWindow.didMoveNotification, object: window)
+          self, selector: #selector(alignInlineBar), name: NSWindow.didMoveNotification,
+          object: window)
       }
     }
     panel.delegate = self
     panel.behavior = .transient
     panel.animates = false
     NotificationCenter.default.addObserver(
-      self, selector: #selector(resize),
+      self, selector: #selector(displayChanged),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(displayChanged),
+      name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+    if let window = toggle.button?.window {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(displayChanged), name: NSWindow.didChangeScreenNotification,
+        object: window)
+    }
     update()
     #if UX_TEST
       if testing {
@@ -134,6 +146,20 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   func after(_ seconds: Double, _ action: @escaping () -> Void) {
     DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: action)
+  }
+
+  @objc func displayChanged() {
+    displayRefresh?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      guard let self, let button = self.toggle.button else { return }
+      if self.presenting || self.closingGroups { self.dismissGroups(animated: false) }
+      self.resize()
+      self.pocketIcon.render(on: button, leadingSpace: self.inlineWidth)
+      self.pocketPress.sync()
+      self.blankSpace.refreshMenu()
+    }
+    displayRefresh = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
   }
 
   @objc func resize() {
@@ -215,6 +241,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let ticket = generation
 
     let isCheck = testing
+    let canRead = isCheck || AXIsProcessTrusted()
+    let canCapture = CGPreflightScreenCaptureAccess()
     let apps =
       testing
       ? [NSRunningApplication.current]
@@ -223,7 +251,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       }
     DispatchQueue.global(qos: .userInitiated).async {
       let items =
-        (isCheck || AXIsProcessTrusted()) ? Extra.scan(apps, before: edge.minX, screen: bounds) : []
+        canRead ? Extra.scan(apps, before: edge.minX, screen: bounds) : []
       DispatchQueue.main.async {
         guard ticket == self.generation else { return }
         let finish: ([Extra]) -> Void = { items in
@@ -245,6 +273,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
             return
           }
           if !isCheck { self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge) }
+          self.scannedWithAccess = canRead
+          self.scannedWithCapture = canCapture
           self.folded = true
           self.saveFoldedState()
           self.update()
@@ -302,6 +332,16 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       dismissGroups()
     } else if !testing && !AXIsProcessTrusted() {
       show(L("access.required"))
+    } else if !testing
+      && (!scannedWithAccess || (!scannedWithCapture && CGPreflightScreenCaptureAccess()))
+    {
+      // A newly granted permission invalidates the folded snapshot. AX can
+      // only enumerate these items while the originals are visible.
+      expand()
+      let ticket = generation
+      after(0.55) {
+        if self.generation == ticket { self.fold(preview: true) }
+      }
     } else {
       presentGroups()
     }
@@ -391,7 +431,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     controller.view = stack
     panel.contentViewController = controller
     panel.contentSize = stack.fittingSize
-    let anchor = pocketIcon.pinnedView ?? button
+    let anchor: NSView =
+      inlineWidth > 0 && pocketPress.window?.isVisible == true ? pocketPress : button
     panel.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
   }
 

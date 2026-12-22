@@ -10,20 +10,19 @@ extension PocketBar {
   private func reserveInlineSpace(_ width: CGFloat) {
     guard inlineWidth != width, let button = toggle.button else { return }
     inlineWidth = width
-    if width > 0 { pocketIcon.pin(to: button) }
+    pocketPress.reservedWidth = width
     toggle.length = Self.toggleWidth + width
-    if width == 0 { pocketIcon.unpin(from: button) }
+    pocketIcon.render(on: button, leadingSpace: width)
   }
 
   // Other status items (for example a changing clock) can move our slot
-  // after expansion. Keep both overlay windows attached to its right edge.
+  // after expansion. Keep the strip beside the native pocket glyph.
   @objc func alignInlineBar() {
     guard presenting, let bar = inlineBar, let slot = toggle.button?.window,
       let screen = slot.screen, slot.frame.maxY == screen.frame.maxY,
-      screen.frame.contains(slot.frame) else { return }
-    let pin = pocketIcon.pinnedView?.window
-    let edge = slot.frame.maxX - (pin?.frame.width ?? slot.frame.width)
-    pin?.setFrameOrigin(NSPoint(x: edge, y: slot.frame.minY))
+      screen.frame.contains(slot.frame)
+    else { return }
+    let edge = slot.frame.minX + inlineWidth
     bar.setFrameOrigin(NSPoint(x: edge - bar.frame.width, y: slot.frame.minY))
   }
 
@@ -40,7 +39,7 @@ extension PocketBar {
       restartCollapseTimer()
       return
     }
-    let right = pocketIcon.pinnedView?.window?.frame.minX ?? anchor.frame.minX
+    let right = anchor.frame.minX
     // Keep the existing status items between the spacer and the pocket clear
     // of the active application's menus and the camera housing as they shift.
     let spacerEdge = spacer.button?.window?.frame.maxX ?? right

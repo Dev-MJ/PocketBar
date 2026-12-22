@@ -47,3 +47,5 @@
 "login.approval" = "ログイン項目で許可…";
 "login.error" = "ログイン項目を変更できませんでした。";
 "permission.request" = "アクセスを要求";
+"permission.running" = "実行中のアプリ · %@";
+"permission.retry" = "すでにオンの場合は、下記のアプリを終了して開き直してください。署名が変わると再度許可が必要な場合があります。";

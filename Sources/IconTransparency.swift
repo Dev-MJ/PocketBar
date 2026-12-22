@@ -20,10 +20,25 @@ enum IconTransparency {
     func rgb(_ i: Int) -> RGB {
       RGB(Float(data[4 * i]), Float(data[4 * i + 1]), Float(data[4 * i + 2]))
     }
-    let inset = max(1, h / 20)
+    let inset = max(2, h / 20)
     func sample(_ x: Int, _ y: Int) -> RGB {
       let start = min(w - 3, max(0, x - 1)) + y * w
-      return (rgb(start) + rgb(start + 1) + rgb(start + 2)) / 3
+      // Ignore a bright pixel in a sample row instead of extending it
+      // into a vertical streak through the entire icon.
+      func row(_ offset: Int) -> RGB {
+        let i = start + offset * w
+        return (rgb(i) + rgb(i + 1) + rgb(i + 2)) / 3
+      }
+      let a = row(-1)
+      let b = row(0)
+      let c = row(1)
+      var middle = RGB.zero
+      for channel in 0..<3 {
+        let lo = min(a[channel], b[channel])
+        let hi = max(a[channel], b[channel])
+        middle[channel] = min(hi, max(lo, c[channel]))
+      }
+      return middle
     }
     var delta = [RGB](repeating: .zero, count: w * h)
     var contrast = [Float](repeating: 0, count: w * h)
@@ -38,19 +53,42 @@ enum IconTransparency {
         contrast[i] = max(abs(d.x), abs(d.y), abs(d.z))
       }
     }
+    // Estimate grain from the upper and lower margins. Leave the original
+    // threshold in place on flat backgrounds to preserve faint details.
+    let samples = [1, h - 2].flatMap { y in
+      (0..<w).map { x in contrast[y * w + x] }
+    }.sorted()
+    let floor = min(24, max(6, samples[samples.count * 9 / 10] * 2))
+    // A weak isolated patch is often a shadow or grain, not a stroke.
+    // Preserve fine edges where they meet a stronger pixel of the glyph.
+    let core = max(floor, min(26, (contrast.max() ?? 0) * 0.2))
     // Use nearby ink of the same hue to recover antialiasing coverage.
     // Subtract the old background contribution before compositing elsewhere.
     for i in 0..<(w * h) {
       let strength = contrast[i]
-      if strength <= 6 {
+      let x = i % w
+      let y = i / w
+      let margin = h >= 20 && (y == 0 || y == h - 1)
+      var hasNeighbor = false
+      var hasCore = strength >= core
+      if strength > floor && !margin {
+        for row in max(0, y - 1)...min(h - 1, y + 1) {
+          for column in max(0, x - 1)...min(w - 1, x + 1) {
+            let j = row * w + column
+            if j != i && contrast[j] > floor {
+              hasNeighbor = true
+              if contrast[j] >= core { hasCore = true }
+            }
+          }
+        }
+      }
+      if !hasNeighbor || !hasCore {
         data[4 * i] = 0
         data[4 * i + 1] = 0
         data[4 * i + 2] = 0
         data[4 * i + 3] = 0
         continue
       }
-      let x = i % w
-      let y = i / w
       let direction = delta[i] / strength
       var peak = max(strength, 18)
       for row in max(0, y - 1)...min(h - 1, y + 1) {

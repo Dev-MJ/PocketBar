@@ -6,47 +6,26 @@ final class PocketIcon {
   private let motion = BarTransition()
   private var target: Bool?
 
-  private var pin: MenuStripPanel?
   private var index = 0
-  private var revision = 0
+  private var leadingSpace: CGFloat = 0
 
-  // MenuBarAgent animates a resized status item from its previous origin.
-  // Display only the glyph at the original location while space is reserved.
-  func pin(to button: NSStatusBarButton) {
-    revision += 1
-    guard pin == nil, let window = button.window else { return }
-    let frame = window.frame
-    let panel = MenuStripPanel(
-      contentRect: frame, styleMask: [.nonactivatingPanel, .borderless],
-      backing: .buffered, defer: false)
-    panel.isOpaque = false
-    panel.backgroundColor = .clear
-    panel.hasShadow = false
-    panel.animationBehavior = .none
-    panel.ignoresMouseEvents = true
-    panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
-    let view = NSImageView(frame: CGRect(origin: .zero, size: frame.size))
-    view.appearance = button.effectiveAppearance
-    view.contentTintColor = .labelColor
-    view.image = Self.frames[index]
-    panel.contentView = view
-    panel.setFrame(frame, display: false)
-    pin = panel
-    button.image = nil
-    panel.orderFrontRegardless()
-  }
-
-  var pinnedView: NSView? { pin?.contentView }
-
-  func unpin(from button: NSStatusBarButton) {
-    revision += 1
-    let expected = revision
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) { [weak self] in
-      guard let self, revision == expected else { return }
-      button.image = Self.frames[index]
-      pin?.orderOut(nil)
-      pin = nil
+  // MenuBarAgent mirrors the native status image to other menu bars.
+  // Keep it populated even while the slot widens to accommodate inline items.
+  func render(on button: NSStatusBarButton, leadingSpace: CGFloat) {
+    self.leadingSpace = leadingSpace
+    let glyph = Self.frames[index]
+    guard leadingSpace > 0 else {
+      button.image = glyph
+      return
     }
+    let size = NSSize(width: leadingSpace + glyph.size.width, height: glyph.size.height)
+    let image = NSImage(size: size, flipped: false) { _ in
+      glyph.draw(
+        at: NSPoint(x: leadingSpace, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
+      return true
+    }
+    image.isTemplate = true
+    button.image = image
   }
 
   func setExpanded(_ expanded: Bool, on button: NSStatusBarButton) {
@@ -56,11 +35,7 @@ final class PocketIcon {
       motion.onProgress = { [weak self, weak button] progress in
         guard let self else { return }
         index = Int((progress * CGFloat(Self.frames.count - 1)).rounded())
-        if let view = pin?.contentView as? NSImageView {
-          view.image = Self.frames[index]
-        } else if button?.image !== Self.frames[index] {
-          button?.image = Self.frames[index]
-        }
+        if let button { render(on: button, leadingSpace: leadingSpace) }
       }
     }
     target = expanded

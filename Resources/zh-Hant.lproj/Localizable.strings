@@ -47,3 +47,5 @@
 "login.approval" = "在登入項目中允許…";
 "login.error" = "無法更改登入項目。";
 "permission.request" = "要求授權";
+"permission.running" = "執行中的 App · %@";
+"permission.retry" = "如果已開啟，請結束並重新開啟下方路徑中的 App。簽署變更後可能需要重新授權。";

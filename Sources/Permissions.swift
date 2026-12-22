@@ -16,7 +16,11 @@ enum PocketPermission: String, CaseIterable {
     alert.messageText = L(granted ? "granted.title" : "why.title", name)
     alert.informativeText = L(self == .accessibility ? "access.body" : "screen.body")
     if !granted && !request {
-      alert.informativeText += "\n\n" + L("enable")
+      alert.informativeText += "\n\n" + L("enable") + " " + L("permission.retry")
+    }
+    if !granted {
+      let path = (Bundle.main.bundlePath as NSString).abbreviatingWithTildeInPath
+      alert.informativeText += "\n\n" + L("permission.running", path)
     }
     alert.addButton(withTitle: L(request ? "permission.request" : "open.settings"))
     alert.addButton(withTitle: L(granted ? "close" : "later")).keyEquivalent = "\u{1b}"

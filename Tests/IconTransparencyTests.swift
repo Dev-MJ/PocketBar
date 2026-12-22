@@ -37,6 +37,43 @@ struct IconTransparencyTests {
         }
       }
     }
+    // A grainy background with a menu bar divider and a contaminated sample.
+    let noisy = CGContext(
+      data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 256, space: space,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    for y in 0..<48 {
+      for x in 0..<64 {
+        let grain = CGFloat((x * 37 + y * 29) % 17 - 8) / 255
+        let base = 0.4 + CGFloat(y) / 480 + grain
+        noisy.setFillColor(gray: base, alpha: 1)
+        noisy.fill(CGRect(x: x, y: y, width: 1, height: 1))
+      }
+    }
+    noisy.setFillColor(gray: 0.52, alpha: 1)
+    noisy.fill(CGRect(x: 44, y: 23, width: 4, height: 2))
+    noisy.setFillColor(gray: 1, alpha: 1)
+    noisy.fill(CGRect(x: 0, y: 0, width: 64, height: 1))
+    noisy.fill(CGRect(x: 7, y: 45, width: 1, height: 1))
+    noisy.fill(CGRect(x: 28, y: 12, width: 2, height: 24))
+    noisy.fill(CGRect(x: 34, y: 23, width: 2, height: 2))
+    let result = IconTransparency.extract(noisy.makeImage()!)!
+    let pixels = result.dataProvider!.data!
+    let rgba = CFDataGetBytePtr(pixels)!
+    var noise = 0
+    for y in 0..<48 {
+      for x in 0..<64 {
+        let a = rgba[y * result.bytesPerRow + x * 4 + 3]
+        if (28..<30).contains(x) && (12..<36).contains(y)
+          || (34..<36).contains(x) && (23..<25).contains(y)
+        {
+          precondition(a > 220)
+        } else if a != 0 {
+          noise += 1
+        }
+      }
+    }
+    print("Residual background pixels: \(noise)")
+    precondition(noise == 0)
     print("Icon transparency and edge colors verified")
   }
 }

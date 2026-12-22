@@ -9,6 +9,7 @@ final class PocketPress: NSView {
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
     backing: .buffered, defer: false)
   private var normalWidth: CGFloat = 0
+  var reservedWidth: CGFloat = 0
   private var pressed: Int?
 
   func install(on button: NSStatusBarButton) {
@@ -19,7 +20,9 @@ final class PocketPress: NSView {
     surface.backgroundColor = NSColor.black.withAlphaComponent(0.001)
     surface.animationBehavior = .none
     surface.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 3)
-    surface.collectionBehavior = [.transient, .fullScreenAuxiliary, .ignoresCycle]
+    surface.collectionBehavior = [
+      .canJoinAllSpaces, .transient, .fullScreenAuxiliary, .ignoresCycle,
+    ]
     surface.setAccessibilityElement(false)
     surface.contentView = self
     for name in [
@@ -39,7 +42,7 @@ final class PocketPress: NSView {
     sync()
   }
 
-  @objc private func sync() {
+  @objc func sync() {
     guard let slot = button?.window, let screen = slot.screen, slot.isVisible,
       slot.frame.width > 0, slot.frame.height > 0, slot.frame.height <= 48,
       slot.frame.maxY == screen.frame.maxY, screen.frame.contains(slot.frame)
@@ -47,7 +50,7 @@ final class PocketPress: NSView {
       surface.orderOut(nil)
       return
     }
-    if normalWidth == 0 { normalWidth = slot.frame.width }
+    if reservedWidth == 0 || normalWidth == 0 { normalWidth = slot.frame.width }
     var frame = slot.frame
     frame.origin.x = frame.maxX - normalWidth
     frame.size.width = normalWidth

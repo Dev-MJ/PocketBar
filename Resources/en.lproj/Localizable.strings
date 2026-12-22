@@ -47,3 +47,5 @@
 "login.approval" = "Approve in Login Items…";
 "login.error" = "Could not update Login Items.";
 "permission.request" = "Request Access";
+"permission.running" = "Running app · %@";
+"permission.retry" = "If it’s already on, quit and reopen the app at the path below. A signing change may require granting access again.";

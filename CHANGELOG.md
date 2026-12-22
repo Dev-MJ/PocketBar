@@ -2,6 +2,10 @@
 
 ## 0.0.1
 
+- Keep the native pocket icon visible during expansion and refresh its position when displays or Spaces change.
+- Reduce background noise in captured menu bar icons.
+- Show the running app path in permission guidance and refresh icons after access is granted.
+
 - Sign the release with Developer ID and include Apple’s notarization ticket.
 - Add optional launch at login and simplify first-time permission requests.
 - Improve icon spacing and account for menu and notch boundaries on crowded menu bars.

@@ -49,7 +49,18 @@ extension PocketBar {
           occupied.append(box)
         }
       }
-      dismissGroups(animated: false)
+      guard let button = toggle.button, let image = button.image, image.isTemplate,
+        image.size.width == 19 + inlineWidth, let slot = button.window,
+        strip.frame.maxX == slot.frame.minX + inlineWidth,
+        pocketPress.window?.collectionBehavior.contains(.canJoinAllSpaces) == true
+      else { exit(68) }
+      NSWorkspace.shared.notificationCenter.post(
+        name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+      await wait(500)
+      guard !presenting, inlineWidth == 0, inlineBar == nil, !panel.isShown,
+        button.image?.size.width == 19, folded
+      else { exit(69) }
+      NSLog("Native pocket retained across simulated Space transition")
       folded = false
       update()
       showSettings()
