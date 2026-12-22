@@ -12,11 +12,11 @@ PocketBar 是適用於 macOS 26 及後續版本的選單列 App。點一下口�
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-需要 Apple Silicon 和 macOS 26 或更新版本。ZIP 版本使用臨時簽署，未經 Apple 公證，macOS 可能會阻止執行。可依下方說明檢查原始碼並用 Xcode 建置。 本機臨時簽署建置可執行 `SIGN_IDENTITY=- ./build.sh`。
+需要 Apple Silicon 和 macOS 26 或更新版本。GitHub Releases 中的 App 已使用 Developer ID 簽署並通過 Apple 公證。解壓縮 ZIP 後，將 `PocketBar.app` 移至「應用程式」檔案夾。從舊的臨時簽署版本升級後，可能需要重新授權。
 
 ## 初次設定
 
-1. 開啟 `build/PocketBar.app`，在口袋形按鈕上按右鍵，選擇「設定」。設定期間會展開所有原始圖示。
+1. 開啟 `PocketBar.app`，在口袋形按鈕上按右鍵，選擇「設定」。設定期間會展開所有原始圖示。
 2. 在左下角的「權限設定」查看授權狀態。選取權限可先瞭解用途。選擇「稍後」會關閉說明，不會要求授權。初次使用時，選擇「要求授權」並依照 macOS 提示操作。選擇「開啟系統設定」可管理權限。「輔助使用」用於尋找圖示和開啟選單，「螢幕錄製」用於顯示實際的選單列圖示。若 macOS 提示重新開啟 App，請依照提示操作。
 3. 按住 ⌘ 鍵，把要隱藏的圖示拖到 **│ 左側**。將要常駐的圖示放在口袋形按鈕右側，分隔線與按鈕之間請留空。
 4. 列表會自動更新。為每個圖示選擇「獨立列」（預設）或「選單列」。變更會自動儲存。

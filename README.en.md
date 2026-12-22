@@ -12,11 +12,11 @@ PocketBar groups hidden icons on macOS 26 and later. Click the pocket button to 
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Apple Silicon and macOS 26 or later. The ZIP uses an ad hoc signature and is not notarized. macOS may block it. To review and build the source with Xcode, use the commands below. Use `SIGN_IDENTITY=- ./build.sh` for a local ad hoc build.
+Requires Apple Silicon and macOS 26 or later. The app in the GitHub Releases ZIP is signed with Developer ID and notarized by Apple. Unzip it and move `PocketBar.app` to Applications. You may need to grant permissions again when upgrading from the previous ad hoc build.
 
 ## Get started
 
-1. Open `build/PocketBar.app`. Right-click the pocket button and choose **Settings**. All original icons appear while you arrange them.
+1. Open `PocketBar.app`. Right-click the pocket button and choose **Settings**. All original icons appear while you arrange them.
 2. Open **Permissions** at the bottom left. Select a permission to see why it’s needed. **Not Now** dismisses the guide without requesting access. The first time, click **Request Access** and follow the macOS prompt. **Open System Settings** takes you to the relevant controls. **Accessibility** lets PocketBar find icons and open menus. **Screen Recording** lets it show the actual menu bar icons. Relaunch if prompted by macOS.
 3. Hold ⌘ and drag icons you want to hide to the **left of │**. Keep permanent icons to the right of the pocket button. Leave the gap between the divider and button empty.
 4. The list updates automatically. Choose **Extra Bar** (the default) or **Menu Bar** for each icon. Changes save automatically.

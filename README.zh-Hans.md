@@ -12,11 +12,11 @@ PocketBar 是一款适用于 macOS 26 及更高版本的菜单栏应用。点击
 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-需要 Apple Silicon 和 macOS 26 或更高版本。ZIP 版本使用临时签名，未经 Apple 公证，macOS 可能会阻止其运行。可按下方说明检查源码并用 Xcode 构建。 本地临时签名构建可运行 `SIGN_IDENTITY=- ./build.sh`。
+需要 Apple Silicon 和 macOS 26 或更高版本。GitHub Releases 中的应用已使用 Developer ID 签名并通过 Apple 公证。解压 ZIP 后，将 `PocketBar.app` 移至“应用程序”文件夹。从旧的临时签名版本升级后，可能需要重新授权。
 
 ## 初次设置
 
-1. 打开 `build/PocketBar.app`，右键点击口袋形按钮，选择“设置”。设置期间会展开所有原始图标。
+1. 打开 `PocketBar.app`，右键点击口袋形按钮，选择“设置”。设置期间会展开所有原始图标。
 2. 在左下角的“权限设置”中查看授权状态。选择一项权限可先了解用途。选择“稍后”会关闭说明，不会请求权限。首次使用时，选择“请求授权”并按照 macOS 提示操作。选择“打开系统设置”可管理权限。“辅助功能”用于查找图标和打开菜单，“屏幕录制”用于显示真实的菜单栏图标。如果 macOS 提示重新打开应用，请按提示操作。
 3. 按住 ⌘ 键，把要隐藏的图标拖到 **│ 左侧**。将始终显示的图标放在口袋形按钮右侧。请在分隔线与按钮之间留出空位。
 4. 列表会自动更新。为每个图标选择“独立栏”（默认）或“菜单栏”。更改会自动保存。

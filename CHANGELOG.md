@@ -2,6 +2,7 @@
 
 ## 0.0.1
 
+- Sign the release with Developer ID and include Apple’s notarization ticket.
 - Add optional launch at login and simplify first-time permission requests.
 - Improve icon spacing and account for menu and notch boundaries on crowded menu bars.
 
