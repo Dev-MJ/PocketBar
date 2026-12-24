@@ -18,6 +18,54 @@ enum CaptureBounds {
     return result.integral.intersection(menu)
   }
 
+  static let statusSlotPadding: CGFloat = 16
+
+  enum DividerState: Equatable {
+    case aligned
+    case markerRightOfToggle
+    case spacerSeparated
+    case uninitialized
+  }
+
+  // MenuBarAgent discards any single NSStatusItem whose total slot width
+  // (length + 16pt padding) exceeds half the display width, and a notch display
+  // further constrains items to auxiliaryTopRightArea. Keep each spacer safely
+  // inside both caps so two adjacent spacers always overflow without being
+  // independently dropped.
+  static func spacerLength(screenWidth: CGFloat, rightWidth: CGFloat? = nil) -> CGFloat {
+    let halfCap = floor(screenWidth * 0.5) - 24
+    let notchCap = rightWidth.map { floor($0) - 24 } ?? halfCap
+    let slotCap = min(halfCap, notchCap)
+    return max(120, slotCap - statusSlotPadding)
+  }
+
+  // Two spacers are required whenever one safe-width spacer cannot reach the
+  // display's fixed left boundary (notch right edge or screen left edge).
+  static func needsSecondSpacer(
+    markerMaxX: CGFloat, screenMinX: CGFloat, rightAreaMinX: CGFloat?, singleSlot: CGFloat
+  ) -> Bool {
+    let hardLeft = rightAreaMinX ?? screenMinX
+    return markerMaxX - hardLeft >= singleSlot - 32
+  }
+
+  // Detect whether marker and spacer are directly adjacent (in either order)
+  // and positioned to the left of toggle on the same menu bar. Any gap > 4pt
+  // indicates another status item is trapped between them and would be pushed
+  // far to the left when folding.
+  static func dividerState(marker: CGRect, spacer: CGRect, toggle: CGRect) -> DividerState {
+    guard marker.width > 0, spacer.width > 0, toggle.width > 0,
+      marker.maxY != 0, spacer.maxY != 0, toggle.maxY != 0
+    else { return .uninitialized }
+    guard abs(marker.minY - toggle.minY) <= 2, marker.maxX <= toggle.minX + 1 else {
+      return .markerRightOfToggle
+    }
+    guard abs(spacer.minY - marker.minY) <= 2, spacer.maxX <= toggle.minX + 1 else {
+      return .spacerSeparated
+    }
+    let gap = max(spacer.minX - marker.maxX, marker.minX - spacer.maxX)
+    return gap <= 4 ? .aligned : .spacerSeparated
+  }
+
   // Only treat spacerEdge as an active constraint when the spacer actually sits
   // between leftBoundary and the pocket on the same screen. If MenuBarAgent pushed
   // the spacer behind a notch or onto another display, fall back to the free space

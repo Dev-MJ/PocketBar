@@ -39,12 +39,15 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   static let toggleWidth: CGFloat = 24
   let toggle = NSStatusBar.system.statusItem(withLength: PocketBar.toggleWidth)
   var inlineWidth: CGFloat = 0
-  let spacer = NSStatusBar.system.statusItem(withLength: 0)
+  var spacer: NSStatusItem?
+  private var spacerKey: String?
+  private var spacerCounter = 0
   let marker = NSStatusBar.system.statusItem(withLength: 12)
   let panel = NSPopover()
   var extras = [Extra]()
   var revealing = false
   var folded = false
+  private var foldedWithoutSecondSpacer = false
   var scanning = false
   private var scannedWithAccess = false
   private var scannedWithCapture = false
@@ -58,17 +61,143 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let testing = false
   #endif
 
+  var activeSpacerWindow: NSWindow? {
+    [spacer, marker]
+      .compactMap { $0?.button?.window }
+      .filter { $0.isVisible && $0.frame.width > 50 }
+      .max { $0.frame.maxX < $1.frame.maxX }
+      ?? [spacer, marker].compactMap { $0?.button?.window }.max { $0.frame.maxX < $1.frame.maxX }
+  }
+
+  private func configureDivider(_ item: NSStatusItem) {
+    item.button?.isEnabled = false
+    (item.button?.cell as? NSButtonCell)?.highlightsBy = []
+    item.button?.setAccessibilityElement(false)
+    item.button?.window?.ignoresMouseEvents = true
+  }
+
+  private func cleanupStaleSpacerDefaults() {
+    let defaults = UserDefaults.standard
+    defaults.removeObject(forKey: "NSStatusItem Preferred Position Space")
+    for key in defaults.dictionaryRepresentation().keys
+    where key.hasPrefix("NSStatusItem Preferred Position PocketBarSpace_") {
+      defaults.removeObject(forKey: key)
+    }
+  }
+
+  func removeSpacer(keepItem: Bool = false) {
+    if let item = spacer {
+      item.length = 0
+      if !keepItem {
+        NSStatusBar.system.removeStatusItem(item)
+        spacer = nil
+      }
+    }
+    if !keepItem, let key = spacerKey {
+      UserDefaults.standard.removeObject(forKey: key)
+      spacerKey = nil
+    }
+    blankSpace.observe(keepItem ? [marker, spacer].compactMap { $0 } : [marker])
+  }
+
+  private func replaceSpacer(preferredPosition: Double) {
+    if let old = spacer { NSStatusBar.system.removeStatusItem(old) }
+    if let oldKey = spacerKey { UserDefaults.standard.removeObject(forKey: oldKey) }
+    spacerCounter += 1
+    let name = "PocketBarSpace_\(getpid())_\(spacerCounter)"
+    let key = "NSStatusItem Preferred Position \(name)"
+    UserDefaults.standard.set(preferredPosition, forKey: key)
+    let item = NSStatusBar.system.statusItem(withLength: 0)
+    item.autosaveName = name
+    configureDivider(item)
+    item.button?.title = ""
+    item.button?.isHidden = true
+    spacer = item
+    spacerKey = key
+  }
+
+  // Create a second spacer on demand directly adjacent to marker using
+  // NSStatusItem Preferred Position so the user only ever sees one divider (│).
+  private func attachSpacer(screen: NSScreen, ticket: Int, completion: @escaping () -> Void) {
+    let screenMaxX = Double(screen.frame.maxX)
+    let screenWidth = Double(screen.frame.width)
+    var lo = 0.0
+    var hi = screenWidth
+    var lastPref: Double?
+    var lastSpacerMinX: CGFloat?
+
+    func attempt(_ step: Int) {
+      guard ticket == self.generation else {
+        self.removeSpacer()
+        return
+      }
+      guard step <= 8, let mFrame = self.marker.button?.window?.frame else {
+        self.removeSpacer()
+        completion()
+        return
+      }
+      let nextPref: Double
+      if step == 1 {
+        nextPref = max(0, min(screenWidth, (screenMaxX - Double(mFrame.maxX)) - 165)).rounded()
+      } else if step == 2, let prevPref = lastPref, let prevX = lastSpacerMinX {
+        let calibrated = prevPref + Double(prevX - mFrame.maxX)
+        nextPref = max(lo, min(hi, calibrated)).rounded()
+      } else {
+        nextPref = ((lo + hi) * 0.5).rounded()
+      }
+      self.replaceSpacer(preferredPosition: nextPref)
+      self.after(0.1) {
+        guard ticket == self.generation else {
+          self.removeSpacer()
+          return
+        }
+        func evaluate(canRetrySettle: Bool) {
+          guard ticket == self.generation else {
+            self.removeSpacer()
+            return
+          }
+          guard let m = self.marker.button?.window?.frame,
+            let s = self.spacer?.button?.window?.frame,
+            let t = self.toggle.button?.window?.frame
+          else {
+            self.removeSpacer()
+            completion()
+            return
+          }
+          let rawGap = max(s.minX - m.maxX, m.minX - s.maxX)
+          if rawGap < -1 && canRetrySettle {
+            self.after(0.14) { evaluate(canRetrySettle: false) }
+            return
+          }
+          if CaptureBounds.dividerState(marker: m, spacer: s, toggle: t) == .aligned {
+            self.blankSpace.observe([self.marker, self.spacer].compactMap { $0 })
+            completion()
+            return
+          }
+          lastPref = nextPref
+          lastSpacerMinX = s.minX
+          if s.minX > m.maxX {
+            lo = max(lo, nextPref)
+          } else {
+            hi = min(hi, nextPref)
+          }
+          attempt(step + 1)
+        }
+        evaluate(canRetrySettle: true)
+      }
+    }
+    attempt(1)
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
-    for (item, name) in [(toggle, "Pocket"), (marker, "Boundary"), (spacer, "Space")] {
-      if !testing { item.autosaveName = name }
+    if !testing {
+      cleanupStaleSpacerDefaults()
+      toggle.autosaveName = "Pocket"
+      marker.autosaveName = "Boundary"
     }
-    // These items reserve space only. Outside-click monitors handle dismissal.
-    for item in [marker, spacer] {
-      item.button?.isEnabled = false
-      (item.button?.cell as? NSButtonCell)?.highlightsBy = []
-      item.button?.setAccessibilityElement(false)
-    }
-    blankSpace.observe(spacer)
+    // Marker reserves space only. Outside-click monitors handle dismissal.
+    configureDivider(marker)
+    blankSpace.observe([marker])
     toggle.button?.target = self
     toggle.button?.action = #selector(click)
     toggle.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -154,6 +283,11 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
+  func applicationWillTerminate(_ notification: Notification) {
+    removeSpacer()
+    marker.length = 12
+  }
+
   func after(_ seconds: Double, _ action: @escaping () -> Void) {
     DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: action)
   }
@@ -163,6 +297,25 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let work = DispatchWorkItem { [weak self] in
       guard let self, let button = self.toggle.button else { return }
       if self.presenting || self.closingGroups { self.dismissGroups(animated: false) }
+      if self.folded && self.foldedWithoutSecondSpacer && self.spacer == nil,
+        let anchor = button.window, let screen = anchor.screen
+      {
+        let singleSlot =
+          CaptureBounds.spacerLength(
+            screenWidth: screen.frame.width, rightWidth: screen.auxiliaryTopRightArea?.width)
+          + CaptureBounds.statusSlotPadding
+        if CaptureBounds.needsSecondSpacer(
+          markerMaxX: anchor.frame.minX, screenMinX: screen.frame.minX,
+          rightAreaMinX: screen.auxiliaryTopRightArea?.minX, singleSlot: singleSlot)
+        {
+          self.expand()
+          let ticket = self.generation
+          self.after(0.45) {
+            if self.generation == ticket { self.fold() }
+          }
+          return
+        }
+      }
       self.resize()
       self.pocketIcon.render(on: button, leadingSpace: self.inlineWidth)
       self.pocketPress.sync()
@@ -174,10 +327,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   @objc func resize() {
     guard folded && !revealing else { return }
-    // One very wide item can be discarded independently by MenuBarAgent.
-    let width = toggle.button?.window?.screen?.frame.width ?? NSScreen.main?.frame.width ?? 1440
-    marker.length = floor(width * 0.47)
-    spacer.length = marker.length
+    let screen = toggle.button?.window?.screen ?? NSScreen.main
+    let width = screen?.frame.width ?? 1440
+    let rightWidth = screen?.auxiliaryTopRightArea?.width
+    let length = CaptureBounds.spacerLength(screenWidth: width, rightWidth: rightWidth)
+    marker.length = length
+    spacer?.length = length
   }
 
   func updateToggle() {
@@ -192,16 +347,18 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     updateToggle()
     blankSpace.active = folded && !revealing
     marker.button?.title = folded ? "" : "│"
-    for item in [marker, spacer] {
-      item.button?.window?.ignoresMouseEvents = true
-      item.button?.isHidden = folded || item === spacer
-    }
+    marker.button?.window?.ignoresMouseEvents = true
+    marker.button?.isHidden = folded
     marker.button?.toolTip = folded ? nil : L("divider.tip")
+    if let spacer {
+      spacer.button?.window?.ignoresMouseEvents = true
+      spacer.button?.isHidden = true
+    }
     if folded && !revealing {
       resize()
     } else {
       marker.length = 12
-      spacer.length = 0
+      spacer?.length = 0
     }
   }
 
@@ -217,12 +374,20 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     if shouldReveal { reveal.play(anchor: toggle.button?.window, items: extras, opening: true) }
     endReveal()
     generation += 1
+    let ticket = generation
     panel.close()
     scanning = false
     folded = false
+    foldedWithoutSecondSpacer = false
     extras = []
+    removeSpacer(keepItem: true)
     saveFoldedState()
     update()
+    // Defer NSStatusBar.removeStatusItem past the reveal animation so its
+    // MenuBarAgent IPC never stalls the opening fade.
+    after(0.45) {
+      if self.generation == ticket && !self.folded { self.removeSpacer() }
+    }
   }
 
   @objc func fold() { fold(configure: false) }
@@ -240,6 +405,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       show(L("divider.move"))
       return
     }
+    let safeLength = CaptureBounds.spacerLength(
+      screenWidth: screen.frame.width, rightWidth: screen.auxiliaryTopRightArea?.width)
+    let singleSlot = safeLength + CaptureBounds.statusSlotPadding
+    let needsSecond = CaptureBounds.needsSecondSpacer(
+      markerMaxX: edge.maxX, screenMinX: screen.frame.minX,
+      rightAreaMinX: screen.auxiliaryTopRightArea?.minX, singleSlot: singleSlot)
     guard
       let bounds = CaptureBounds.menuBar(
         screen: screen.frame, primaryTop: primary.frame.maxY,
@@ -276,29 +447,44 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
               items.count)
           #endif
           self.extras = items
-          self.scanning = false
           if configure {
+            self.scanning = false
             self.update()
             self.showSettings()
             return
           }
-          if !isCheck { self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge) }
-          self.scannedWithAccess = canRead
-          self.scannedWithCapture = canCapture
-          self.folded = true
-          self.saveFoldedState()
-          self.update()
-          if !isCheck {
-            let width = max(
-              110, anchor.frame.minX - (items.first?.x ?? (anchor.frame.minX - 440)) + 36)
-            self.reveal.prepare(anchor: anchor, divider: edge, width: width) {
-              self.folded && !self.presenting && !self.revealing && ticket == self.generation
+          let completeFold = {
+            guard ticket == self.generation else {
+              self.removeSpacer()
+              return
+            }
+            self.scanning = false
+            if !isCheck { self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge) }
+            self.scannedWithAccess = canRead
+            self.scannedWithCapture = canCapture
+            self.folded = true
+            self.saveFoldedState()
+            self.update()
+            if !isCheck {
+              let width = max(
+                110, anchor.frame.minX - (items.first?.x ?? (anchor.frame.minX - 440)) + 36)
+              self.reveal.prepare(anchor: anchor, divider: edge, width: width) {
+                self.folded && !self.presenting && !self.revealing && ticket == self.generation
+              }
+            }
+            if preview {
+              self.after(0.55) {
+                if self.folded && self.generation == ticket { self.presentGroups() }
+              }
             }
           }
-          if preview {
-            self.after(0.55) {
-              if self.folded && self.generation == ticket { self.presentGroups() }
-            }
+          if needsSecond {
+            self.foldedWithoutSecondSpacer = false
+            self.attachSpacer(screen: screen, ticket: ticket, completion: completeFold)
+          } else {
+            self.foldedWithoutSecondSpacer = true
+            self.removeSpacer()
+            completeFold()
           }
         }
         if isCheck {

@@ -69,7 +69,7 @@ extension PocketBar {
           current.midY == frame.midY
         else { exit(21) }
         if offset != 0 {
-          guard let empty = spacer.button?.window?.frame,
+          guard let empty = activeSpacerWindow?.frame,
             empty.contains(NSPoint(x: point.x + offset, y: frame.midY))
           else { exit(43) }
         }
@@ -86,7 +86,7 @@ extension PocketBar {
           await wait(25)
         }
       }
-      for item in [marker, spacer] {
+      for item in [marker, spacer].compactMap({ $0 }) {
         guard item.button?.isEnabled != true, item.button?.action == nil else { exit(41) }
       }
       useBothGroups()
@@ -102,7 +102,7 @@ extension PocketBar {
       await wait(250)
       await shot("both", true)
       guard panel.isShown, let bar = inlineBar,
-        bar.frame.maxX == frame.minX, let left = spacer.button?.window?.frame.maxX,
+        bar.frame.maxX == frame.minX, let left = activeSpacerWindow?.frame.maxX,
         left <= bar.frame.minX
       else { exit(44) }
       await click(heldShot: "openHeld")

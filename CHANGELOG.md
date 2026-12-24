@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.3
+
+- Keep only a single divider (`│`) in the menu bar when expanded and create the auxiliary spacer on demand directly adjacent to `│` when collapsing, preventing icons from being pushed to the far left of the menu bar.
+- Size spacers safely within both half-display width and notch `auxiliaryTopRightArea` bounds across standard, notch, ultrawide, and multi-monitor displays.
+- Clean up the auxiliary spacer on expand and quit so menu bar positions stay consistent across relaunches.
+
 ## 0.0.2
 
 - Add an Extra Bar icon color setting (Automatic, Original, or Custom color picker) so monochrome icons remain legible in both Dark Mode and Light Mode while preserving multicolor icons.

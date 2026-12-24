@@ -3,7 +3,12 @@ import Cocoa
 // MenuBarAgent highlights the entire status slot even when its button is disabled.
 // Keep the blank portion inert and let the normal outside-click monitor dismiss groups.
 final class BlankSpace: NSObject {
-  private weak var slot: NSWindow?
+  private var slots = [NSWindow]()
+  private var activeSlot: NSWindow? {
+    let wide = slots.filter { $0.frame.width > 50 && $0.frame.height <= 48 }
+    return wide.filter { $0.occlusionState.contains(.visible) }.max { $0.frame.maxX < $1.frame.maxX }
+      ?? wide.max { $0.frame.maxX < $1.frame.maxX }
+  }
   private let panel: MenuStripPanel = {
     let panel = MenuStripPanel(
       contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -31,19 +36,28 @@ final class BlankSpace: NSObject {
     }
   }
 
-  func observe(_ item: NSStatusItem) {
-    guard let window = item.button?.window else { return }
-    slot = window
+  func observe(_ items: [NSStatusItem]) {
+    NotificationCenter.default.removeObserver(self)
+    NSWorkspace.shared.notificationCenter.removeObserver(self)
+    let windows = items.compactMap { $0.button?.window }
+    slots = windows
+    guard !windows.isEmpty else {
+      panel.orderOut(nil)
+      return
+    }
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(refreshMenu),
       name: NSWorkspace.didActivateApplicationNotification, object: nil)
-    for name in [
-      NSWindow.didMoveNotification, NSWindow.didResizeNotification,
-      NSWindow.didChangeOcclusionStateNotification,
-    ] {
-      NotificationCenter.default.addObserver(
-        self, selector: #selector(sync), name: name, object: window)
+    for window in windows {
+      for name in [
+        NSWindow.didMoveNotification, NSWindow.didResizeNotification,
+        NSWindow.didChangeOcclusionStateNotification,
+      ] {
+        NotificationCenter.default.addObserver(
+          self, selector: #selector(sync), name: name, object: window)
+      }
     }
+    sync()
   }
 
   // A long application menu can extend over the spacer. Leave those menus
@@ -53,7 +67,7 @@ final class BlankSpace: NSObject {
     menuEnd = nil
     sync()
     guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
-      let screen = slot?.screen
+      let screen = activeSlot?.screen
     else { return }
     let pid = app.processIdentifier
     let bounds = screen.frame
@@ -74,7 +88,7 @@ final class BlankSpace: NSObject {
       }
       let right = end
       DispatchQueue.main.async { [weak self = self] in
-        guard let self, active, slot?.screen?.frame == bounds, right > bounds.minX,
+        guard let self, active, activeSlot?.screen?.frame == bounds, right > bounds.minX,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
         else { return }
         menuEnd = right + 8
@@ -84,7 +98,7 @@ final class BlankSpace: NSObject {
   }
 
   @objc private func sync() {
-    guard active, let slot, let screen = slot.screen, slot.frame.width > 50,
+    guard active, let slot = activeSlot, let screen = slot.screen, slot.frame.width > 50,
       slot.frame.height <= 48, slot.frame.maxY == screen.frame.maxY
     else {
       panel.orderOut(nil)

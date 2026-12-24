@@ -63,8 +63,9 @@ extension PocketBar {
                 exit(6)
               }
               let frame = self.toggle.button!.window!.frame
+              let stripWidth = max(100, frame.minX - first.rect.minX + 24)
               let strip = CGRect(
-                x: frame.minX - 100, y: frame.minY, width: 100, height: frame.height)
+                x: frame.minX - stripWidth, y: frame.minY, width: stripWidth, height: frame.height)
               self.reveal.animate(
                 image: ctx.makeImage()!, frame: strip, items: [first], divider: .zero, opening: true
               )

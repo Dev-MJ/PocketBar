@@ -32,7 +32,7 @@ extension PocketBar {
       NSLog(
         "Layout inline=%ld overflow=%ld strip=%@ slot=%@ spacer=%@", cells.count, overflow.count,
         NSStringFromRect(strip.frame), NSStringFromRect(toggle.button!.window!.frame),
-        NSStringFromRect(spacer.button!.window!.frame))
+        NSStringFromRect((spacer ?? marker).button!.window!.frame))
       guard cells.count >= 2, cells.count + overflow.count == extras.count,
         Set((cells + overflow).map(\.tag)) == Set(extras.indices)
       else { exit(62) }

@@ -41,14 +41,16 @@ extension PocketBar {
     }
     let right = anchor.frame.minX
     let leftBoundary = blankSpace.leftBoundary(on: screen)
-    // Keep the existing status items between the spacer and the pocket clear
+    // Keep the existing status items between the active spacer and the pocket clear
     // of the active application's menus and the camera housing as they shift.
-    let spacerEdge: CGFloat? = {
-      guard let spacerWindow = spacer.button?.window, spacerWindow.screen === screen,
-        spacerWindow.isVisible, spacerWindow.frame.maxY == screen.frame.maxY
-      else { return nil }
-      return spacerWindow.frame.maxX
-    }()
+    let spacerEdge: CGFloat? = [spacer, marker]
+      .compactMap { $0?.button?.window }
+      .filter {
+        $0.screen === screen && $0.isVisible && $0.frame.width > 50
+          && $0.frame.maxY == screen.frame.maxY
+      }
+      .map(\.frame.maxX)
+      .max()
     let layout = CaptureBounds.inlineBudget(
       screenWidth: screen.frame.width, right: right, leftBoundary: leftBoundary,
       spacerEdge: spacerEdge)
