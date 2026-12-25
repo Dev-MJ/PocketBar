@@ -1,4 +1,4 @@
-# PocketBar 0.0.1
+# PocketBar 0.0.3
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
@@ -19,7 +19,7 @@ Requires Apple Silicon and macOS 26 or later. The app in the GitHub Releases ZIP
 1. Open `PocketBar.app`. Right-click the pocket button and choose **Settings**. All original icons appear while you arrange them.
 2. Open **Permissions** at the bottom left. Select a permission to see why it’s needed. **Not Now** dismisses the guide without requesting access. The first time, click **Request Access** and follow the macOS prompt. **Open System Settings** takes you to the relevant controls. **Accessibility** lets PocketBar find icons and open menus. **Screen Recording** lets it show the actual menu bar icons. Relaunch if prompted by macOS.
 3. Hold ⌘ and drag icons you want to hide to the **left of │**. Keep permanent icons to the right of the pocket button. Leave the gap between the divider and button empty.
-4. The list updates automatically. Choose **Extra Bar** (the default) or **Menu Bar** for each icon. Changes save automatically.
+4. The list updates automatically. Choose **Extra Bar** (the default) or **Menu Bar** for each icon. You can also set **Extra bar icon color** to **Automatic** (adapts monochrome icons to Light/Dark Mode while preserving multicolor icons), **Original**, or **Custom** with a color picker and live preview. Changes save automatically.
 5. Choose **Collapse & Preview** to try the layout. Closing Settings restores the previous expansion state.
 6. Enable **Launch PocketBar at login** in Settings to start PocketBar when you sign in.
 
@@ -30,12 +30,13 @@ Requires Apple Silicon and macOS 26 or later. The app in the GitHub Releases ZIP
 - The timer pauses over the button, either bar or an open menu. A full countdown begins when you leave. In **Settings**, choose 5, 10 (default), 15, 30 or 60 seconds, or **Never**.
 - Standard menus open below the clicked icon. PocketBar forwards your selection to the original app. Custom or dynamic menus may differ. If a menu is unavailable, PocketBar invokes the original item. Apps position their own windows.
 - Option-click (⌥) or choose **Expand All** from the right-click menu to show the original icons with the same animation. You can then ⌘-drag them. This also works without Accessibility. Right-click to access settings, collapse or expand, or quit.
+- PocketBar periodically checks GitHub Releases for newer versions. When an update is available, a small yellow dot appears on the pocket icon and an **Update** item is added to the right-click menu.
 
 ## Privacy and limitations
 
 PocketBar takes snapshots of the menu bar when opening Settings, updating the list or collapsing icons. Expand and collapse again to refresh changed icons. PocketBar samples the colors above and below each icon to remove the menu bar background. Details with little contrast may fade. Missing captures fall back to app icons. Hover for names. PocketBar captures the empty strip after collapse and may capture the area again during direct activation to mask system movement. It uses the system transition with Reduce Motion or without a background image. Images stay in memory and are never saved or transmitted. No audio is recorded.
 
-Two blank status items hide the left group without reordering the originals. Results vary by display layout and macOS version. Placement uses app identity, AXIdentifier and occurrence order. Identical items may swap settings when reordered. Fixed, offscreen or inaccessible items may be missing or fail to open.
+PocketBar keeps only a single divider (`│`) while expanded and creates an auxiliary spacer on demand directly adjacent to `│` when collapsing (sized safely for standard, notch, ultrawide and multi-monitor displays), cleaning it up on expand and quit without reordering the originals. Results vary by display layout and macOS version. Placement uses app identity, AXIdentifier and occurrence order. Identical items may swap settings when reordered. Fixed, offscreen or inaccessible items may be missing or fail to open.
 
 ## Build and test
 
