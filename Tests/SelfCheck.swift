@@ -1,6 +1,59 @@
 import Cocoa
 
 extension PocketBar {
+  // Force a missed first crop of our own fixture, then exercise both the
+  // AX retry and temporary slot compression on the connected display.
+  func testRecovery() {
+    after(0.7) {
+      guard let anchor = self.toggle.button?.window, let screen = anchor.screen,
+        let primary = NSScreen.screens.first, let edge = self.marker.button?.window?.frame,
+        let menu = CaptureBounds.menuBar(
+          screen: screen.frame, primaryTop: primary.frame.maxY, slot: anchor.frame),
+        let sample = Extra.scan([.current], before: edge.minX, screen: menu).first,
+        CGPreflightScreenCaptureAccess()
+      else { exit(73) }
+      let area = CaptureBounds.captureArea(
+        menu: menu, rightArea: screen.auxiliaryTopRightArea, dividerX: edge.minX)
+      let missed = Extra(element: sample.element, name: sample.name, key: sample.key, rect: .zero)
+      self.captureIcons([missed], menu: menu, area: area, valid: { true }) { result in
+        guard let image = result.first?.snapshot, result[0].rect == .zero else { exit(74) }
+        var cache = SnapshotCache()
+        _ = cache.resolve(result, allowed: true)
+        let saved = cache.resolve([sample], allowed: true)[0]
+        guard saved.usingCachedSnapshot, saved.snapshot === image,
+          saved.isMonochrome == result[0].isMonochrome else { exit(75) }
+        let other = Extra(element: sample.element, name: sample.name, key: "other", rect: .zero)
+        guard cache.resolve([sample, other], allowed: true)[1].snapshot == nil,
+          cache.resolve(result, allowed: false)[0].snapshot == nil,
+          cache.resolve([sample], allowed: true)[0].snapshot == nil else { exit(76) }
+        self.scanning = true
+        self.recoverNotchIcons(
+          [sample], menu: menu, rightArea: screen.auxiliaryTopRightArea, ticket: self.generation
+        ) { recovered in
+          guard recovered[0].snapshot != nil, !self.compactingSlots,
+            self.toggle.length == Self.toggleWidth, self.marker.length == 12,
+            self.marker.button?.window?.frame == edge else { exit(77) }
+          NSLog("Retry, snapshot cache and slot restoration passed")
+          NSApp.terminate(nil)
+        }
+      }
+    }
+  }
+
+  // Simulate a login item arriving after the divider has been created.
+  func testLogin() {
+    after(0.6) {
+      guard self.sample?.button?.window?.occlusionState.contains(.visible) == true else { exit(71) }
+      self.fold()
+      self.after(2) {
+        let hidden = self.sample?.button?.window?.occlusionState.contains(.visible) == false
+        NSLog("Login folded=%d hidden=%d spacer=%d", self.folded, hidden, self.spacer != nil)
+        guard self.folded, hidden else { exit(72) }
+        NSApp.terminate(nil)
+      }
+    }
+  }
+
   func check() {
     after(0.65) {
       guard self.sample?.button?.window?.occlusionState.contains(.visible) == true else { exit(1) }
@@ -21,6 +74,8 @@ extension PocketBar {
           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         ctx.setFillColor(NSColor.white.cgColor)
         ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 48))
+        ctx.setFillColor(NSColor.black.cgColor)
+        ctx.fill(CGRect(x: 76, y: 12, width: 24, height: 24))
         let icon = Extra.crop(
           ctx.makeImage()!, in: CGRect(x: 250, y: 2, width: 60, height: 24),
           for: CGRect(x: 280, y: 2, width: 30, height: 24))

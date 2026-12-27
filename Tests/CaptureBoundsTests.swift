@@ -17,6 +17,17 @@ struct CaptureBoundsTests {
     precondition(CaptureBounds.strip(for: [icon, outside], in: bar) == icon)
     let clipped = CaptureBounds.strip(for: [icon.offsetBy(dx: 0, dy: 15)], in: bar)!
     precondition(clipped.maxY == bar.maxY && bar.contains(clipped))
+    let notchMenu = CGRect(x: 0, y: 0, width: 1512, height: 38)
+    let rightArea = CGRect(x: 842, y: 944, width: 670, height: 38)
+    let visible = CaptureBounds.captureArea(
+      menu: notchMenu, rightArea: rightArea, dividerX: 1200)
+    precondition(visible.contains(CGRect(x: 842, y: 0, width: 36, height: 38)))
+    precondition(!visible.contains(CGRect(x: 830, y: 0, width: 36, height: 38)))
+    precondition(!visible.contains(CGRect(x: 1180, y: 0, width: 36, height: 38)))
+    precondition(CaptureBounds.captureArea(
+      menu: notchMenu, rightArea: rightArea, dividerX: 800).isNull)
+    precondition(CaptureBounds.captureArea(
+      menu: bar, rightArea: nil, dividerX: -220).contains(icon))
     // Spacer directly adjacent to pocket: uses full room without widening toggle.
     let adjacent = CaptureBounds.inlineBudget(
       screenWidth: 1512, right: 1200, leftBoundary: 856, spacerEdge: 1200)
@@ -74,6 +85,17 @@ struct CaptureBoundsTests {
     precondition(
       CaptureBounds.dividerState(marker: adjacentMarker, spacer: adjacentSpacer, toggle: toggle)
         == .aligned)
+    // Overlap during MenuBarAgent layout cannot count as adjacency.
+    precondition(
+      CaptureBounds.dividerState(
+        marker: adjacentMarker, spacer: adjacentSpacer.offsetBy(dx: -10, dy: 0), toggle: toggle)
+        == .uninitialized)
+    // A secondary screen below the primary can have a top edge at zero.
+    precondition(
+      CaptureBounds.dividerState(
+        marker: adjacentMarker.offsetBy(dx: 0, dy: -1440),
+        spacer: adjacentSpacer.offsetBy(dx: 0, dy: -1440),
+        toggle: toggle.offsetBy(dx: 0, dy: -1440)) == .aligned)
     // Swapped adjacent order ([spacer][marker][toggle]) is also safe.
     precondition(
       CaptureBounds.dividerState(

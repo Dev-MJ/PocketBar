@@ -15,7 +15,7 @@ enum IconTransparency {
         bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue
           | CGImageAlphaInfo.premultipliedLast.rawValue),
       let data = context.data?.assumingMemoryBound(to: UInt8.self)
-    else { return image }
+    else { return nil }
     context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     func rgb(_ i: Int) -> RGB {
       RGB(Float(data[4 * i]), Float(data[4 * i + 1]), Float(data[4 * i + 2]))
@@ -64,6 +64,7 @@ enum IconTransparency {
     let core = max(floor, min(26, (contrast.max() ?? 0) * 0.2))
     // Use nearby ink of the same hue to recover antialiasing coverage.
     // Subtract the old background contribution before compositing elsewhere.
+    var ink = 0
     for i in 0..<(w * h) {
       let strength = contrast[i]
       let x = i % w
@@ -89,6 +90,7 @@ enum IconTransparency {
         data[4 * i + 3] = 0
         continue
       }
+      if strength >= max(20, core) { ink += 1 }
       let direction = delta[i] / strength
       var peak = max(strength, 18)
       for row in max(0, y - 1)...min(h - 1, y + 1) {
@@ -107,6 +109,8 @@ enum IconTransparency {
       }
       data[4 * i + 3] = UInt8(limit)
     }
+    // A blank slot or a full rectangle of texture is not a usable glyph.
+    guard ink >= max(4, w * h / 200), ink * 4 < w * h * 3 else { return nil }
     return context.makeImage()
   }
 

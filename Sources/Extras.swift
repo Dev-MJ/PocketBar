@@ -8,6 +8,7 @@ struct Extra {
   let rect: CGRect
   var snapshot: NSImage?
   var isMonochrome = false
+  var usingCachedSnapshot = false
   var appIcon: NSImage?
   var menuElement: AXUIElement?
   var displayImage: NSImage {
@@ -60,7 +61,8 @@ struct Extra {
       completion(source)
       return
     }
-    guard let strip = CaptureBounds.strip(for: source.map(\.rect), in: screen) else {
+    let eligible = source.indices.filter { screen.contains(source[$0].rect) }
+    guard let strip = CaptureBounds.strip(for: eligible.map { source[$0].rect }, in: screen) else {
       completion(source)
       return
     }
@@ -69,8 +71,8 @@ struct Extra {
         if let error { NSLog("PocketBar capture failed code=%ld", (error as NSError).code) }
         var result = source
         if let image {
-          for i in result.indices {
-            if let cropped = cropSnapshot(image, in: strip, for: result[i].rect.intersection(strip))
+          for i in eligible {
+            if let cropped = cropSnapshot(image, in: strip, for: result[i].rect)
             {
               result[i].snapshot = cropped.image
               result[i].isMonochrome = cropped.monochrome
@@ -90,6 +92,54 @@ struct Extra {
     return value
   }
 
+  static func frame(of item: AXUIElement, screen: CGRect) -> CGRect? {
+    guard let value = read(item, "AXPosition"), CFGetTypeID(value) == AXValueGetTypeID() else {
+      return nil
+    }
+    var point = CGPoint.zero
+    guard AXValueGetValue(value as! AXValue, .cgPoint, &point),
+      point.x.isFinite, point.x >= screen.minX,
+      abs(point.y - screen.minY) < 40
+    else { return nil }
+    var size = CGSize.zero
+    guard let sizeValue = read(item, "AXSize"), CFGetTypeID(sizeValue) == AXValueGetTypeID(),
+      AXValueGetValue(sizeValue as! AXValue, .cgSize, &size),
+      size.width.isFinite, size.width > 0, size.width <= screen.width, size.height > 0,
+      size.height <= 64
+    else { return nil }
+    let rect = CGRect(origin: point, size: size).intersection(screen)
+    guard !rect.isNull, !rect.isEmpty else { return nil }
+    return rect
+  }
+
+  static func retryMissing(
+    _ items: [Extra], menu: CGRect, area: CGRect, valid: @escaping () -> Bool,
+    completion: @escaping ([Extra]) -> Void
+  ) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      let positions = items.indices.compactMap { i -> (Int, CGRect)? in
+        guard items[i].snapshot == nil,
+          let rect = frame(of: items[i].element, screen: menu), area.contains(rect)
+        else { return nil }
+        return (i, rect)
+      }
+      DispatchQueue.main.async {
+        guard valid(), !positions.isEmpty else { completion(items); return }
+        let pending = positions.map { i, rect in
+          Extra(element: items[i].element, name: items[i].name, key: items[i].key, rect: rect)
+        }
+        capture(pending, screen: area) { crops in
+          var result = items
+          for ((i, _), crop) in zip(positions, crops) {
+            result[i].snapshot = crop.snapshot
+            result[i].isMonochrome = crop.isMonochrome
+          }
+          completion(result)
+        }
+      }
+    }
+  }
+
   // Capture the order before folding. Obscured items may keep stale positions.
   static func scan(_ apps: [NSRunningApplication], before limit: CGFloat, screen: CGRect) -> [Extra]
   {
@@ -105,22 +155,7 @@ struct Extra {
         let identifier = read(item, "AXIdentifier") as? String ?? ""
         let ordinal = counts[identifier, default: 0]
         counts[identifier] = ordinal + 1
-        guard let value = read(item, "AXPosition"), CFGetTypeID(value) == AXValueGetTypeID() else {
-          continue
-        }
-        var point = CGPoint.zero
-        guard AXValueGetValue(value as! AXValue, .cgPoint, &point),
-          point.x.isFinite, point.x < limit, point.x >= screen.minX,
-          abs(point.y - screen.minY) < 40
-        else { continue }
-        var size = CGSize.zero
-        guard let sizeValue = read(item, "AXSize"), CFGetTypeID(sizeValue) == AXValueGetTypeID(),
-          AXValueGetValue(sizeValue as! AXValue, .cgSize, &size),
-          size.width.isFinite, size.width > 0, size.width <= screen.width, size.height > 0,
-          size.height <= 64
-        else { continue }
-        let rect = CGRect(origin: point, size: size).intersection(screen)
-        guard !rect.isNull, !rect.isEmpty else { continue }
+        guard let rect = frame(of: item, screen: screen), rect.minX < limit else { continue }
         let key =
           (app.bundleIdentifier ?? app.executableURL?.path ?? String(app.processIdentifier))
           + "/" + identifier + "/" + String(ordinal)

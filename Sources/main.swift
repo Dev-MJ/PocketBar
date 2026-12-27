@@ -45,9 +45,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   let marker = NSStatusBar.system.statusItem(withLength: 12)
   let panel = NSPopover()
   var extras = [Extra]()
+  var snapshotCache = SnapshotCache()
+  var compactingSlots = false
   var revealing = false
   var folded = false
-  private var foldedWithoutSecondSpacer = false
   var scanning = false
   private var scannedWithAccess = false
   private var scannedWithCapture = false
@@ -126,12 +127,21 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     var lastPref: Double?
     var lastSpacerMinX: CGFloat?
 
+    func aligned() -> Bool {
+      guard let m = marker.button?.window?.frame, let s = spacer?.button?.window?.frame,
+        let t = toggle.button?.window?.frame,
+        CaptureBounds.dividerState(marker: m, spacer: s, toggle: t) == .aligned
+      else { return false }
+      blankSpace.observe([marker, spacer].compactMap { $0 })
+      return true
+    }
+    if aligned() {
+      completion()
+      return
+    }
     func attempt(_ step: Int) {
-      guard ticket == self.generation else {
-        self.removeSpacer()
-        return
-      }
-      guard step <= 8, let mFrame = self.marker.button?.window?.frame else {
+      guard ticket == self.generation else { return }
+      guard step <= 12, let mFrame = self.marker.button?.window?.frame else {
         self.removeSpacer()
         completion()
         return
@@ -147,18 +157,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       }
       self.replaceSpacer(preferredPosition: nextPref)
       self.after(0.1) {
-        guard ticket == self.generation else {
-          self.removeSpacer()
-          return
-        }
+        guard ticket == self.generation else { return }
         func evaluate(canRetrySettle: Bool) {
-          guard ticket == self.generation else {
-            self.removeSpacer()
-            return
-          }
+          guard ticket == self.generation else { return }
           guard let m = self.marker.button?.window?.frame,
             let s = self.spacer?.button?.window?.frame,
-            let t = self.toggle.button?.window?.frame
+            self.toggle.button?.window != nil
           else {
             self.removeSpacer()
             completion()
@@ -169,8 +173,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
             self.after(0.14) { evaluate(canRetrySettle: false) }
             return
           }
-          if CaptureBounds.dividerState(marker: m, spacer: s, toggle: t) == .aligned {
-            self.blankSpace.observe([self.marker, self.spacer].compactMap { $0 })
+          if aligned() {
             completion()
             return
           }
@@ -194,6 +197,22 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       cleanupStaleSpacerDefaults()
       toggle.autosaveName = "Pocket"
       marker.autosaveName = "Boundary"
+    }
+    // Reserve the adjacent slot before later login items appear. Verify its
+    // actual position after layout, just like a dynamically inserted spacer.
+    let restoreFold = UserDefaults.standard.bool(forKey: "folded")
+    #if UX_TEST
+      let reserveAtLaunch = restoreFold && (!testing || CommandLine.arguments.contains("--login-test"))
+    #else
+      let reserveAtLaunch = restoreFold
+    #endif
+    if reserveAtLaunch,
+      let screen = NSScreen.screens.first, screen.auxiliaryTopRightArea == nil
+    {
+      let item = NSStatusBar.system.statusItem(withLength: 0)
+      configureDivider(item)
+      item.button?.isHidden = true
+      spacer = item
     }
     // Marker reserves space only. Outside-click monitors handle dismissal.
     configureDivider(marker)
@@ -235,6 +254,14 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         sample?.button?.title = "△"
         sample?.button?.target = self
         sample?.button?.action = #selector(didPress)
+        if CommandLine.arguments.contains("--recovery-test") {
+          testRecovery()
+          return
+        }
+        if CommandLine.arguments.contains("--login-test") {
+          testLogin()
+          return
+        }
         check()
         return
       }
@@ -265,7 +292,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         return
       }
     #endif
+    let launchTicket = generation
     after(0.6) {
+      guard self.generation == launchTicket else { return }
       if CommandLine.arguments.contains("--preview") {
         self.fold(preview: true)
       } else if CommandLine.arguments.contains("--screen-access") {
@@ -275,7 +304,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         self.settings()
       } else if CommandLine.arguments.contains("--accessibility") {
         self.permission()
-      } else if UserDefaults.standard.bool(forKey: "folded") {
+      } else if restoreFold {
         self.fold()
       } else {
         self.show()
@@ -284,6 +313,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    restoreCaptureSlots()
     removeSpacer()
     marker.length = 12
   }
@@ -297,7 +327,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let work = DispatchWorkItem { [weak self] in
       guard let self, let button = self.toggle.button else { return }
       if self.presenting || self.closingGroups { self.dismissGroups(animated: false) }
-      if self.folded && self.foldedWithoutSecondSpacer && self.spacer == nil,
+      if self.folded && !self.revealing && self.spacer == nil,
         let anchor = button.window, let screen = anchor.screen
       {
         let singleSlot =
@@ -308,7 +338,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
           markerMaxX: anchor.frame.minX, screenMinX: screen.frame.minX,
           rightAreaMinX: screen.auxiliaryTopRightArea?.minX, singleSlot: singleSlot)
         {
-          self.expand()
+          self.unfoldTemporarily()
           let ticket = self.generation
           self.after(0.45) {
             if self.generation == ticket { self.fold() }
@@ -369,6 +399,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   }
 
   @objc func expand() {
+    unfoldTemporarily()
+    saveFoldedState()
+  }
+
+  func unfoldTemporarily() {
+    restoreCaptureSlots()
     let shouldReveal = folded && !revealing && !testing
     dismissGroups(animated: false)
     if shouldReveal { reveal.play(anchor: toggle.button?.window, items: extras, opening: true) }
@@ -378,10 +414,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     panel.close()
     scanning = false
     folded = false
-    foldedWithoutSecondSpacer = false
     extras = []
     removeSpacer(keepItem: true)
-    saveFoldedState()
     update()
     // Defer NSStatusBar.removeStatusItem past the reveal animation so its
     // MenuBarAgent IPC never stalls the opening fade.
@@ -392,17 +426,34 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   @objc func fold() { fold(configure: false) }
 
-  func fold(configure: Bool = false, preview: Bool = false) {
-    guard !scanning, !folded, let edge = marker.button?.window?.frame,
+  func fold(configure: Bool = false, preview: Bool = false, attempt: Int = 0) {
+    guard !scanning, !folded else { return }
+    func retry() {
+      let ticket = generation
+      after(min(2, 0.35 * Double(attempt + 1))) {
+        guard self.generation == ticket else { return }
+        self.fold(configure: configure, preview: preview, attempt: attempt + 1)
+      }
+    }
+    guard let edge = marker.button?.window?.frame,
       let anchor = toggle.button?.window, let screen = anchor.screen,
-      let primary = NSScreen.screens.first
-    else { return }
+      let primary = NSScreen.screens.first,
+      let bounds = CaptureBounds.menuBar(
+        screen: screen.frame, primaryTop: primary.frame.maxY, slot: anchor.frame),
+      !edge.isEmpty, abs(edge.maxY - anchor.frame.maxY) <= 2
+    else {
+      if attempt < 6 { retry() }
+      return
+    }
+    let initialAnchor = anchor.frame
+    let initialScreen = screen.frame
+    let rightArea = screen.auxiliaryTopRightArea
     accessTimer?.invalidate()
     stopWatchingSettings()
     preferences.orderOut(nil)
     panel.close()
     guard edge.maxX <= anchor.frame.minX + 1 else {
-      show(L("divider.move"))
+      if attempt < 3 { retry() } else { show(L("divider.move")) }
       return
     }
     let safeLength = CaptureBounds.spacerLength(
@@ -411,11 +462,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let needsSecond = CaptureBounds.needsSecondSpacer(
       markerMaxX: edge.maxX, screenMinX: screen.frame.minX,
       rightAreaMinX: screen.auxiliaryTopRightArea?.minX, singleSlot: singleSlot)
-    guard
-      let bounds = CaptureBounds.menuBar(
-        screen: screen.frame, primaryTop: primary.frame.maxY,
-        slot: anchor.frame)
-    else { return }
+    let area = CaptureBounds.captureArea(
+      menu: bounds, rightArea: screen.auxiliaryTopRightArea, dividerX: edge.minX)
     scanning = true
     update()
     generation += 1
@@ -434,9 +482,22 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       let items =
         canRead ? Extra.scan(apps, before: edge.minX, screen: bounds) : []
       DispatchQueue.main.async {
-        guard ticket == self.generation else { return }
-        let finish: ([Extra]) -> Void = { items in
-          guard ticket == self.generation else { return }
+        let valid = {
+          ticket == self.generation && self.marker.button?.window?.frame == edge
+            && anchor.frame == initialAnchor && anchor.screen?.frame == initialScreen
+        }
+        func stable() -> Bool {
+          guard ticket == self.generation else { return false }
+          if valid() { return true }
+          self.scanning = false
+          if attempt < 6 { retry() }
+          return false
+        }
+        guard stable() else { return }
+        let finish: ([Extra]) -> Void = { captured in
+          guard stable() else { return }
+          let items = self.snapshotCache.resolve(
+            captured, allowed: canCapture && CGPreflightScreenCaptureAccess())
           #if UX_TEST
             NSLog(
               "PocketBar actual menu icons %ld/%ld, access=%d",
@@ -454,11 +515,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
             return
           }
           let completeFold = {
-            guard ticket == self.generation else {
-              self.removeSpacer()
+            guard ticket == self.generation else { return }
+            self.scanning = false
+            if needsSecond && self.spacer == nil && attempt < 3 {
+              retry()
               return
             }
-            self.scanning = false
             if !isCheck { self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge) }
             self.scannedWithAccess = canRead
             self.scannedWithCapture = canCapture
@@ -479,10 +541,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
             }
           }
           if needsSecond {
-            self.foldedWithoutSecondSpacer = false
             self.attachSpacer(screen: screen, ticket: ticket, completion: completeFold)
           } else {
-            self.foldedWithoutSecondSpacer = true
             self.removeSpacer()
             completeFold()
           }
@@ -490,7 +550,15 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         if isCheck {
           finish(items)
         } else {
-          Extra.capture(items, screen: bounds, completion: finish)
+          self.captureIcons(items, menu: bounds, area: area, valid: valid) { captured in
+            guard stable() else { return }
+            if let rightArea, attempt < 2 {
+              self.recoverNotchIcons(
+                captured, menu: bounds, rightArea: rightArea, ticket: ticket, completion: finish)
+            } else {
+              finish(captured)
+            }
+          }
         }
       }
     }
@@ -569,7 +637,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     {
       // A newly granted permission invalidates the folded snapshot. AX can
       // only enumerate these items while the originals are visible.
-      expand()
+      unfoldTemporarily()
       let ticket = generation
       after(0.55) {
         if self.generation == ticket { self.fold(preview: true) }

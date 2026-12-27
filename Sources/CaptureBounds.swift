@@ -18,6 +18,15 @@ enum CaptureBounds {
     return result.integral.intersection(menu)
   }
 
+  // AX may retain the frames of items hidden behind the camera housing.
+  // Keep them in the list, but never sample outside the usable status area.
+  static func captureArea(menu: CGRect, rightArea: CGRect?, dividerX: CGFloat) -> CGRect {
+    let left = max(menu.minX, rightArea?.minX ?? menu.minX)
+    let right = min(menu.maxX, rightArea?.maxX ?? menu.maxX, dividerX)
+    guard right > left else { return .null }
+    return CGRect(x: left, y: menu.minY, width: right - left, height: menu.height)
+  }
+
   static let statusSlotPadding: CGFloat = 16
 
   enum DividerState: Equatable {
@@ -54,7 +63,7 @@ enum CaptureBounds {
   // far to the left when folding.
   static func dividerState(marker: CGRect, spacer: CGRect, toggle: CGRect) -> DividerState {
     guard marker.width > 0, spacer.width > 0, toggle.width > 0,
-      marker.maxY != 0, spacer.maxY != 0, toggle.maxY != 0
+      marker.height > 0, spacer.height > 0, toggle.height > 0
     else { return .uninitialized }
     guard abs(marker.minY - toggle.minY) <= 2, marker.maxX <= toggle.minX + 1 else {
       return .markerRightOfToggle
@@ -63,6 +72,7 @@ enum CaptureBounds {
       return .spacerSeparated
     }
     let gap = max(spacer.minX - marker.maxX, marker.minX - spacer.maxX)
+    guard gap >= -1 else { return .uninitialized }
     return gap <= 4 ? .aligned : .spacerSeparated
   }
 

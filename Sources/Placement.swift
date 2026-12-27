@@ -248,7 +248,7 @@ extension PocketBar {
 
   @objc func settings() {
     if !preferences.isVisible { returnToFolded = folded }
-    expand()
+    unfoldTemporarily()
     let ticket = generation
     after(0.65) {
       guard self.generation == ticket else { return }

@@ -64,21 +64,29 @@ extension PocketBar {
           self.refreshID = nil
           return
         }
+        let area = CaptureBounds.captureArea(
+          menu: bounds, rightArea: screen.auxiliaryTopRightArea, dividerX: edge.minX)
         let changed = !items.elementsEqual(self.extras) { a, b in
           a.key == b.key && a.rect == b.rect && a.name == b.name && CFEqual(a.element, b.element)
         }
-        guard
-          changed
-            || (self.extras.contains(where: { $0.snapshot == nil })
-              && CGPreflightScreenCaptureAccess())
-        else {
+        let needsRetry = self.extras.contains {
+          ($0.snapshot == nil || $0.usingCachedSnapshot) && area.contains($0.rect)
+        }
+        guard changed || (needsRetry && CGPreflightScreenCaptureAccess()) else {
           self.refreshID = nil
           return
         }
-        Extra.capture(items, screen: bounds) { updated in
+        self.captureIcons(items, menu: bounds, area: area, valid: valid) { captured in
           guard self.refreshID == id else { return }
           self.refreshID = nil
-          guard valid(), changed || updated.contains(where: { $0.snapshot != nil }) else { return }
+          guard valid() else { return }
+          let updated = self.snapshotCache.resolve(
+            captured, allowed: CGPreflightScreenCaptureAccess())
+          let recovered = zip(self.extras, updated).contains { old, new in
+            (old.snapshot == nil || old.usingCachedSnapshot)
+              && new.snapshot != nil && !new.usingCachedSnapshot
+          }
+          guard changed || recovered else { return }
           self.extras = updated
           self.showSettings(refresh: true)
         }

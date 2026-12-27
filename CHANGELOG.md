@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.4
+
+- Reserve space for the hidden group at login and retry when macOS is still arranging menu bar items. Preserve the folded preference during temporary expansion.
+- Limit captures to the visible status area and reject blank or noisy crops. Retry missing icons at their updated positions and briefly narrow PocketBar’s own controls on displays with a notch to make room.
+- Reuse the last successful image of the same running app’s menu item before falling back to its app icon. Cached images stay in memory and can show an earlier status.
+
 ## 0.0.3
 
 - Keep only a single divider (`│`) in the menu bar when expanded and create the auxiliary spacer on demand directly adjacent to `│` when collapsing, preventing icons from being pushed to the far left of the menu bar.

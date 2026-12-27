@@ -13,6 +13,7 @@ struct IconTransparencyTests {
         ctx.setFillColor(red: 0.28, green: 0.39, blue: 0.5 + CGFloat(y) / 360, alpha: 1)
         ctx.fill(CGRect(x: 0, y: y, width: 36, height: 1))
       }
+      precondition(IconTransparency.extract(ctx.makeImage()!) == nil)
       ctx.setFillColor(red: ink, green: ink, blue: ink, alpha: 1)
       ctx.fill(CGRect(x: 9, y: 9, width: 18, height: 18))
       ctx.setFillColor(red: ink, green: ink, blue: ink, alpha: 0.5)
@@ -49,6 +50,7 @@ struct IconTransparencyTests {
         noisy.fill(CGRect(x: x, y: y, width: 1, height: 1))
       }
     }
+    precondition(IconTransparency.extract(noisy.makeImage()!) == nil)
     noisy.setFillColor(gray: 0.52, alpha: 1)
     noisy.fill(CGRect(x: 44, y: 23, width: 4, height: 2))
     noisy.setFillColor(gray: 1, alpha: 1)
