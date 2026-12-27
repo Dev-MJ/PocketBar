@@ -63,11 +63,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   #endif
 
   var activeSpacerWindow: NSWindow? {
-    [spacer, marker]
-      .compactMap { $0?.button?.window }
-      .filter { $0.isVisible && $0.frame.width > 50 }
-      .max { $0.frame.maxX < $1.frame.maxX }
-      ?? [spacer, marker].compactMap { $0?.button?.window }.max { $0.frame.maxX < $1.frame.maxX }
+    let windows: [NSWindow] = [spacer?.button?.window, marker.button?.window].compactMap { $0 }
+    let visible = windows.filter { $0.isVisible && $0.frame.width > 50 }
+    let candidates = visible.isEmpty ? windows : visible
+    return candidates.max { $0.frame.maxX < $1.frame.maxX }
   }
 
   private func configureDivider(_ item: NSStatusItem) {
