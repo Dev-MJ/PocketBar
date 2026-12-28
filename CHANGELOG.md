@@ -2,9 +2,10 @@
 
 ## 0.0.4
 
-- Reserve space for the hidden group at login and retry when macOS is still arranging menu bar items. Preserve the folded preference during temporary expansion.
-- Limit captures to the visible status area and reject blank or noisy crops. Retry missing icons at their updated positions and briefly narrow PocketBar’s own controls on displays with a notch to make room.
-- Reuse the last successful image of the same running app’s menu item before falling back to its app icon. Cached images stay in memory and can show an earlier status.
+- Size the single collapsed divider (`│`) to the widest connected display so hidden icons stay hidden across standard, notch, ultrawide, and multi-monitor menu bars without flickering or auxiliary spacers.
+- Keep the pocket button and overlays stable during display changes, notch crowding, rapid clicks, and inactive-display first clicks; overflow inline items to the extra bar when widening on a notched display would relocate the pocket button.
+- Limit captures to the visible status area while tolerating slight divider-edge overhang, dismiss stale reveal overlays before re-capturing, retry missing icons, and retain cached snapshots of running apps across temporary unhiding before falling back to the app icon.
+- Restore folding at login and retry while macOS is still arranging menu bar items, preserving the folded preference during temporary expansion.
 
 ## 0.0.3
 

@@ -9,6 +9,7 @@ extension PocketBar {
       folded = true
       update()
       await wait(650)
+      guard marker.length == NSScreen.screens.map({ $0.frame.width }).max() else { exit(72) }
       let widths: [CGFloat] = [20, 27.4, 69.6, 122, 20, 32.3, 44, 52, 20, 20]
       extras = (0..<22).map { i in
         let size = NSSize(width: widths[i % widths.count], height: 22)
@@ -32,7 +33,7 @@ extension PocketBar {
       NSLog(
         "Layout inline=%ld overflow=%ld strip=%@ slot=%@ spacer=%@", cells.count, overflow.count,
         NSStringFromRect(strip.frame), NSStringFromRect(toggle.button!.window!.frame),
-        NSStringFromRect((spacer ?? marker).button!.window!.frame))
+        NSStringFromRect(marker.button!.window!.frame))
       guard cells.count >= 2, cells.count + overflow.count == extras.count,
         Set((cells + overflow).map(\.tag)) == Set(extras.indices)
       else { exit(62) }
@@ -54,12 +55,22 @@ extension PocketBar {
         strip.frame.maxX == slot.frame.minX + inlineWidth,
         pocketPress.window?.collectionBehavior.contains(.canJoinAllSpaces) == true
       else { exit(68) }
+      NotificationCenter.default.post(name: NSWindow.didChangeScreenNotification, object: slot)
+      await wait(350)
+      guard presenting, inlineBar === strip, panel.isShown, folded else { exit(70) }
       NSWorkspace.shared.notificationCenter.post(
         name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-      await wait(500)
       guard !presenting, inlineWidth == 0, inlineBar == nil, !panel.isShown,
         button.image?.size.width == 19, folded
       else { exit(69) }
+      presentGroups()
+      await wait(500)
+      guard presenting, inlineBar?.isVisible == true, panel.isShown, folded else {
+        NSLog("Space reopen: presenting=%d inline=%d popover=%d folded=%d",
+          presenting, inlineBar?.isVisible == true, panel.isShown, folded)
+        exit(71)
+      }
+      dismissGroups(animated: false)
       NSLog("Native pocket retained across simulated Space transition")
       folded = false
       update()

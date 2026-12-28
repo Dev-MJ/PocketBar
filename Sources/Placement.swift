@@ -31,6 +31,7 @@ extension PocketBar {
       let anchor = button.window, let screen = anchor.screen
     else { return }
     presenting = true
+    groupScreen = screen.frame
     updateToggle()
     if closingGroups {
       closingGroups = false
@@ -39,25 +40,35 @@ extension PocketBar {
       restartCollapseTimer()
       return
     }
-    let right = anchor.frame.minX
+    // The status slot may still be shrinking after a close. The press surface
+    // stays on the pocket glyph throughout that animation.
+    let glyph = pocketPress.window
+    let right = glyph?.isVisible == true && glyph?.screen == screen
+      ? glyph!.frame.minX : anchor.frame.minX
     let leftBoundary = blankSpace.leftBoundary(on: screen)
     // Keep the existing status items between the active spacer and the pocket clear
     // of the active application's menus and the camera housing as they shift.
-    let spacerEdge: CGFloat? = [spacer, marker]
-      .compactMap { $0?.button?.window }
-      .filter {
-        $0.screen === screen && $0.isVisible && $0.frame.width > 50
-          && $0.frame.maxY == screen.frame.maxY
-      }
-      .map(\.frame.maxX)
-      .max()
+    let divider = marker.button?.window
+    let spacerEdge = divider.flatMap {
+      $0.isVisible && $0.frame.width > 50 && $0.frame.maxY == screen.frame.maxY
+        && $0.frame.maxX > screen.frame.minX && $0.frame.maxX <= screen.frame.maxX
+        ? $0.frame.maxX : nil
+    }
     let layout = CaptureBounds.inlineBudget(
       screenWidth: screen.frame.width, right: right, leftBoundary: leftBoundary,
       spacerEdge: spacerEdge)
+    // MenuBarAgent mirrors the widened slot on every display. Leave room
+    // for the pocket on the narrowest notched menu bar as well.
+    let available = NSScreen.screens.compactMap { $0.auxiliaryTopRightArea?.width }.min()
+    let budget = CaptureBounds.effectiveInlineBudget(
+      layout: layout,
+      onNotchedScreen: screen.auxiliaryTopRightArea != nil,
+      narrowestNotchRightWidth: available,
+      rightOffsetFromScreenEnd: screen.frame.maxX - right)
     var width: CGFloat = 0
     for i in nativeIndices {
       let w = extras[i].width
-      guard width + w <= layout.budget else { continue }
+      guard width + w <= budget else { continue }
       hits[i] = CGRect(x: width, y: 0, width: w, height: anchor.frame.height)
       width += w
     }
@@ -112,10 +123,10 @@ extension PocketBar {
     // Ignore clicks inside the toggle so the mouse-up cannot reopen it.
     if let monitor = NSEvent.addGlobalMonitorForEvents(
       matching: clicks,
-      handler: { [weak self] _ in
-        guard let self, self.presenting, !self.trackingMenu, !self.pointerOverGroups() else {
-          return
-        }
+      handler: { [weak self] event in
+        guard let self, self.presenting, !self.trackingMenu else { return }
+        let point = event.screenPoint ?? NSEvent.mouseLocation
+        guard !self.pointerOverGroups(at: point) else { return }
         self.dismissGroups()
       })
     {
@@ -168,12 +179,11 @@ extension PocketBar {
     }
   }
 
-  private func pointerOverGroups() -> Bool {
-    let point = NSEvent.mouseLocation
+  private func pointerOverGroups(at point: CGPoint = NSEvent.mouseLocation) -> Bool {
     let popover = panel.isShown ? panel.contentViewController?.view.window : nil
-    return [toggle.button?.window, inlineBar, popover].contains { window in
+    return [pocketPress.window, toggle.button?.window, inlineBar, popover].contains { window in
       guard let window, window.isVisible else { return false }
-      return window.frame.contains(point)
+      return NSMouseInRect(point, window.frame, false)
     }
   }
 
@@ -225,6 +235,7 @@ extension PocketBar {
   }
 
   private func finishClosingGroups() {
+    groupScreen = nil
     closingGroups = false
     hits.removeAll()
     inlineBar?.orderOut(nil)
@@ -247,6 +258,7 @@ extension PocketBar {
   }
 
   @objc func settings() {
+    pocketPress.cancelReplica()
     if !preferences.isVisible { returnToFolded = folded }
     unfoldTemporarily()
     let ticket = generation
@@ -260,7 +272,9 @@ extension PocketBar {
     guard extras.indices.contains(sender.tag) else { return }
     let key = extras[sender.tag].key
     if sender.selectedSegment == 1 { menuKeys.insert(key) } else { menuKeys.remove(key) }
-    if !testing { UserDefaults.standard.set(Array(menuKeys), forKey: "menuKeys") }
+    #if !UX_TEST
+      UserDefaults.standard.set(Array(menuKeys), forKey: "menuKeys")
+    #endif
   }
 
   func showSettings(refresh: Bool = false) {
@@ -420,6 +434,7 @@ extension PocketBar {
 
   @objc func preview() {
     returnToFolded = false
+    stopWatchingSettings()
     preferences.orderOut(nil)
     fold(preview: true)
   }

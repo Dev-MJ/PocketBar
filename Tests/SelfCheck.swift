@@ -19,6 +19,8 @@ extension PocketBar {
         guard let image = result.first?.snapshot, result[0].rect == .zero else { exit(74) }
         var cache = SnapshotCache()
         _ = cache.resolve(result, allowed: true)
+        // Temporarily unhiding an item while the app is still running must keep its cached crop.
+        _ = cache.resolve([], allowed: true)
         let saved = cache.resolve([sample], allowed: true)[0]
         guard saved.usingCachedSnapshot, saved.snapshot === image,
           saved.isMonochrome == result[0].isMonochrome else { exit(75) }
@@ -47,7 +49,7 @@ extension PocketBar {
       self.fold()
       self.after(2) {
         let hidden = self.sample?.button?.window?.occlusionState.contains(.visible) == false
-        NSLog("Login folded=%d hidden=%d spacer=%d", self.folded, hidden, self.spacer != nil)
+        NSLog("Login folded=%d hidden=%d", self.folded, hidden)
         guard self.folded, hidden else { exit(72) }
         NSApp.terminate(nil)
       }

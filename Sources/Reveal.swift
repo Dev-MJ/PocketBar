@@ -21,6 +21,12 @@ final class Reveal {
   private var area = CGRect.zero
   private var epoch = 0
 
+  func dismissOverlay() {
+    overlay?.orderOut(nil)
+    overlay = nil
+    transition.reset()
+  }
+
   func cancel() {
     epoch += 1
     cover?.orderOut(nil)

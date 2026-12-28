@@ -26,7 +26,9 @@ struct SnapshotCache {
         return cleared
       }
     }
-    var next = [Key: Entry]()
+    var next = entries.filter { key, _ in
+      kill(key.pid, 0) == 0 || errno == EPERM
+    }
     var result = items
     for i in result.indices {
       var pid: pid_t = 0
@@ -34,11 +36,10 @@ struct SnapshotCache {
       let key = Key(placement: result[i].key, pid: pid)
       if let image = result[i].snapshot {
         next[key] = Entry(image: image, monochrome: result[i].isMonochrome)
-      } else if let saved = entries[key] {
+      } else if let saved = next[key] {
         result[i].snapshot = saved.image
         result[i].isMonochrome = saved.monochrome
         result[i].usingCachedSnapshot = true
-        next[key] = saved
       }
     }
     entries = next

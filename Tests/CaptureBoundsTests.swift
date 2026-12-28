@@ -28,6 +28,14 @@ struct CaptureBoundsTests {
       menu: notchMenu, rightArea: rightArea, dividerX: 800).isNull)
     precondition(CaptureBounds.captureArea(
       menu: bar, rightArea: nil, dividerX: -220).contains(icon))
+    // Item immediately left of │ whose AXFrame overhangs divider's left padding by 1-4pt.
+    let overhanging = CGRect(x: 1087, y: 3, width: 116, height: 24)
+    precondition(
+      CaptureBounds.capturableRect(overhanging, in: visible)
+        == CGRect(x: 1087, y: 3, width: 113, height: 24))
+    // Item behind the notch or crossing well over │ must still be rejected.
+    precondition(CaptureBounds.capturableRect(CGRect(x: 830, y: 3, width: 36, height: 24), in: visible) == nil)
+    precondition(CaptureBounds.capturableRect(CGRect(x: 1180, y: 3, width: 36, height: 24), in: visible) == nil)
     // Spacer directly adjacent to pocket: uses full room without widening toggle.
     let adjacent = CaptureBounds.inlineBudget(
       screenWidth: 1512, right: 1200, leftBoundary: 856, spacerEdge: 1200)
@@ -45,96 +53,28 @@ struct CaptureBoundsTests {
       screenWidth: 1512, right: 1200, leftBoundary: 856, spacerEdge: nil)
     precondition(otherMonitor.budget == 344 && otherMonitor.reserveSpace)
 
-    // Safe spacer sizing across non-notch, notch, ultrawide, and narrow displays.
-    let displays: [(width: CGFloat, rightWidth: CGFloat?)] = [
-      (800, nil), (1440, nil), (1470, 640), (1512, 670), (1728, 760),
-      (1920, nil), (2560, nil), (3440, nil), (3840, nil), (5120, nil),
-    ]
-    for display in displays {
-      let length = CaptureBounds.spacerLength(
-        screenWidth: display.width, rightWidth: display.rightWidth)
-      let slot = length + CaptureBounds.statusSlotPadding
-      precondition(slot <= floor(display.width * 0.5))
-      if let right = display.rightWidth {
-        precondition(slot <= right)
-        precondition(slot * 2 >= right - 48)
-      } else {
-        precondition(slot * 2 >= display.width - 48)
-      }
-    }
+    // Notched screen with intervening item (reserveSpace == true): overflow to popover
+    // instead of widening toggle and triggering MenuBarAgent relocation.
+    precondition(
+      CaptureBounds.effectiveInlineBudget(
+        layout: intervening, onNotchedScreen: true, narrowestNotchRightWidth: 772,
+        rightOffsetFromScreenEnd: 550) == 0)
+    // Notched screen with spacer directly adjacent (reserveSpace == false): keep full inline budget.
+    precondition(
+      CaptureBounds.effectiveInlineBudget(
+        layout: adjacent, onNotchedScreen: true, narrowestNotchRightWidth: 772,
+        rightOffsetFromScreenEnd: 550) == 344)
+    // External screen with intervening item: cap to narrowest notched screen's remaining room.
+    precondition(
+      CaptureBounds.effectiveInlineBudget(
+        layout: intervening, onNotchedScreen: false, narrowestNotchRightWidth: 772,
+        rightOffsetFromScreenEnd: 553) == 219)
+    // External screen when narrowest notch already has no room: clamp to 0 instead of negative.
+    precondition(
+      CaptureBounds.effectiveInlineBudget(
+        layout: intervening, onNotchedScreen: false, narrowestNotchRightWidth: 640,
+        rightOffsetFromScreenEnd: 700) == 0)
 
-    // Single spacer suffices on notch MacBooks when marker is within right-of-notch area,
-    // while wide non-notch displays require two adjacent spacers.
-    let notchSlot =
-      CaptureBounds.spacerLength(screenWidth: 1512, rightWidth: 670)
-      + CaptureBounds.statusSlotPadding
-    precondition(
-      !CaptureBounds.needsSecondSpacer(
-        markerMaxX: 1250, screenMinX: 0, rightAreaMinX: 842, singleSlot: notchSlot))
-    let wideSlot =
-      CaptureBounds.spacerLength(screenWidth: 2560, rightWidth: nil)
-      + CaptureBounds.statusSlotPadding
-    precondition(
-      CaptureBounds.needsSecondSpacer(
-        markerMaxX: 1900, screenMinX: 0, rightAreaMinX: nil, singleSlot: wideSlot))
-
-    // Divider adjacency detection.
-    let toggle = CGRect(x: 1980, y: 1410, width: 40, height: 30)
-    let adjacentSpacer = CGRect(x: 1964, y: 1410, width: 16, height: 30)
-    let adjacentMarker = CGRect(x: 1936, y: 1410, width: 28, height: 30)
-    precondition(
-      CaptureBounds.dividerState(marker: adjacentMarker, spacer: adjacentSpacer, toggle: toggle)
-        == .aligned)
-    // Overlap during MenuBarAgent layout cannot count as adjacency.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: adjacentMarker, spacer: adjacentSpacer.offsetBy(dx: -10, dy: 0), toggle: toggle)
-        == .uninitialized)
-    // A secondary screen below the primary can have a top edge at zero.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: adjacentMarker.offsetBy(dx: 0, dy: -1440),
-        spacer: adjacentSpacer.offsetBy(dx: 0, dy: -1440),
-        toggle: toggle.offsetBy(dx: 0, dy: -1440)) == .aligned)
-    // Swapped adjacent order ([spacer][marker][toggle]) is also safe.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: CGRect(x: 1952, y: 1410, width: 28, height: 30),
-        spacer: CGRect(x: 1936, y: 1410, width: 16, height: 30),
-        toggle: toggle) == .aligned)
-    // Adjacent pair with visible icons to their right is safe.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: CGRect(x: 1800, y: 1410, width: 28, height: 30),
-        spacer: CGRect(x: 1828, y: 1410, width: 16, height: 30),
-        toggle: toggle) == .aligned)
-    // App icon sandwiched between marker and spacer must be caught.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: CGRect(x: 1880, y: 1410, width: 28, height: 30),
-        spacer: adjacentSpacer,
-        toggle: toggle) == .spacerSeparated)
-    // Reversed sandwich ([spacer] ... [marker] [toggle]) must be caught.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: CGRect(x: 1952, y: 1410, width: 28, height: 30),
-        spacer: CGRect(x: 1860, y: 1410, width: 16, height: 30),
-        toggle: toggle) == .spacerSeparated)
-    // Spacer to the right of toggle must be caught.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: adjacentMarker,
-        spacer: CGRect(x: 2040, y: 1410, width: 16, height: 30),
-        toggle: toggle) == .spacerSeparated)
-    // Marker to the right of toggle.
-    precondition(
-      CaptureBounds.dividerState(
-        marker: CGRect(x: 2030, y: 1410, width: 28, height: 30),
-        spacer: adjacentSpacer,
-        toggle: toggle) == .markerRightOfToggle)
-    // Uninitialized frames before MenuBarAgent layout.
-    precondition(
-      CaptureBounds.dividerState(marker: .zero, spacer: .zero, toggle: .zero) == .uninitialized)
     print("Menu bar capture bounds verified")
   }
 }

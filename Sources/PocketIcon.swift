@@ -50,7 +50,7 @@ final class PocketIcon {
       button.addSubview(updateDot)
     }
     let dotSize: CGFloat = 6
-    let width = max(button.bounds.width, leadingSpace + 24)
+    let width = max(button.bounds.width, leadingSpace + PocketBar.toggleWidth)
     let height = max(button.bounds.height, 22)
     let x = width - dotSize - 1.5
     let y = button.isFlipped ? 2.5 : (height - dotSize - 2.5)

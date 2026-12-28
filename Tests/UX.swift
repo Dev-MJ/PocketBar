@@ -14,19 +14,27 @@ extension PocketBar {
   func runUX() {
     Task { @MainActor in
       func wait(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
-      for _ in 0..<100 {
-        if folded { break }
-        await wait(100)
+      @MainActor func waitForFold() async {
+        for _ in 0..<120 {
+          if folded && !scanning { return }
+          await wait(100)
+        }
+        NSLog("Fold did not settle: folded=%d scanning=%d", folded, scanning)
+        exit(35)
       }
+      await waitForFold()
       await wait(500)
       guard folded, let frame = toggle.button?.window?.frame, let primary = NSScreen.screens.first
       else { exit(20) }
       let point = CGPoint(x: frame.midX, y: primary.frame.maxY - frame.midY)
+      guard let empty = marker.button?.window?.frame else { exit(43) }
+      let blankOffset = min(-145, floor(empty.maxX - point.x - 16))
       let dir = Bundle.main.bundleURL.deletingLastPathComponent()
       @MainActor func shot(_ name: String, _ full: Bool = false) async {
         do {
           let rect = CGRect(
-            x: point.x - 155, y: primary.frame.maxY - frame.maxY, width: 230,
+            x: point.x + (name.hasPrefix("blank") ? blankOffset - 10 : -155),
+            y: primary.frame.maxY - frame.maxY, width: 230,
             height: full ? 108 : frame.height)
           let image = try await SCScreenshotManager.captureImage(in: rect)
           let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
@@ -65,14 +73,26 @@ extension PocketBar {
       @MainActor func click(_ option: Bool = false, offset: CGFloat = 0, heldShot: String? = nil)
         async
       {
-        guard let current = toggle.button?.window?.frame, current.maxX == frame.maxX,
-          current.midY == frame.midY
-        else { exit(21) }
-        if offset != 0 {
-          guard let empty = activeSpacerWindow?.frame,
-            empty.contains(NSPoint(x: point.x + offset, y: frame.midY))
-          else { exit(43) }
+        guard let current = pocketPress.window, current.isVisible,
+          current.frame.contains(CGPoint(x: point.x, y: frame.midY))
+        else {
+          NSLog(
+            "Pocket moved: slot=%@ surface=%@ visible=%d",
+            NSStringFromRect(toggle.button?.window?.frame ?? .zero),
+            NSStringFromRect(pocketPress.window?.frame ?? .zero),
+            pocketPress.window?.isVisible == true ? 1 : 0)
+          exit(21)
         }
+        if offset != 0 {
+          guard let empty = marker.button?.window?.frame, let screen = current.screen,
+            point.x + offset >= blankSpace.leftBoundary(on: screen),
+            empty.contains(NSPoint(x: point.x + offset, y: frame.midY))
+          else {
+            NSLog("No blank spacer at the test point")
+            exit(43)
+          }
+        }
+        var remainedOpen = true
         for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
           let e = CGEvent(
             mouseEventSource: nil, mouseType: kind,
@@ -82,19 +102,20 @@ extension PocketBar {
           if kind == .leftMouseDown, let heldShot {
             await wait(offset == 0 ? 550 : 140)
             await shot(heldShot)
+            if heldShot == "openHeld" { remainedOpen = presenting && !closingGroups && panel.isShown }
           }
           await wait(25)
         }
+        guard remainedOpen else { exit(51) }
       }
-      for item in [marker, spacer].compactMap({ $0 }) {
-        guard item.button?.isEnabled != true, item.button?.action == nil else { exit(41) }
-      }
+      guard marker.button?.isEnabled != true, marker.button?.action == nil else { exit(41) }
       useBothGroups()
       await shot("start")
-      await click(offset: -145, heldShot: "blankHeld")
+      await shot("blankStart")
+      await click(offset: blankOffset, heldShot: "blankHeld")
       guard folded && !presenting && !panel.isShown else { exit(42) }
       await click(heldShot: "pocketHeld")
-      checkPress("start", "blankHeld", x: 10)
+      checkPress("blankStart", "blankHeld", x: 10)
       checkPress("start", "pocketHeld", x: 155)
       await shot("opening", true)
       await wait(60)
@@ -102,7 +123,7 @@ extension PocketBar {
       await wait(250)
       await shot("both", true)
       guard panel.isShown, let bar = inlineBar,
-        bar.frame.maxX == frame.minX, let left = activeSpacerWindow?.frame.maxX,
+        bar.frame.maxX == frame.minX, let left = marker.button?.window?.frame.maxX,
         left <= bar.frame.minX
       else { exit(44) }
       await click(heldShot: "openHeld")
@@ -141,10 +162,12 @@ extension PocketBar {
       await click()
       await wait(260)
       await shot("rapid", true)
-      if !presenting { await click() }
+      guard !presenting, !closingGroups, inlineBar == nil, !panel.isShown else { exit(52) }
+      await click()
       await wait(250)
       if presenting && !hits.isEmpty && (inlineBar?.frame.width ?? 0) < 115 {
-        await click(offset: -145, heldShot: "outsideHeld")
+        guard let empty = marker.button?.window?.frame else { exit(43) }
+        await click(offset: min(blankOffset, floor(empty.maxX - point.x - 16)), heldShot: "outsideHeld")
         await wait(200)
         await shot("outside", true)
         guard !presenting && folded else { exit(27) }
@@ -181,12 +204,9 @@ extension PocketBar {
       await shot("expand5")
       await wait(180)
       await shot("expanded")
-      if !folded { await click() }
-      for _ in 0..<150 {
-        if folded { break }
-        await wait(10)
-      }
-      guard folded else { exit(35) }
+      guard !folded, !scanning, !presenting else { exit(35) }
+      await click()
+      await waitForFold()
       await wait(60)
       await shot("foldMid")
       await wait(550)
@@ -204,6 +224,7 @@ extension PocketBar {
         CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap)
       }
       await wait(200)
+      menuKeys = []
       settings()
       for _ in 0..<60 {
         if preferences.isVisible { break }
@@ -243,10 +264,30 @@ extension PocketBar {
           guard preferences.attachedSheet == nil && preferences.isVisible else { exit(40) }
           NSLog("UX deferred %@", permission.name)
         }
+        let list = preferences.contentView?.subviews.compactMap { $0 as? NSScrollView }.first
+        guard let control = list?.documentView?.subviews.compactMap({ $0 as? NSSegmentedControl }).first,
+          let action = control.action, extras.indices.contains(control.tag)
+        else { exit(53) }
+        let key = extras[control.tag].key
+        control.selectedSegment = 1
+        guard control.sendAction(action, to: control.target), menuKeys == [key] else { exit(53) }
+        preview()
+        await waitForFold()
+        await wait(800)
+        guard presenting, hits.keys.contains(where: { extras[$0].key == key }),
+          !preferences.isVisible, settingsTimer == nil, dragMonitor == nil else { exit(54) }
+        NSLog("UX edited placement visible inline")
+        settings()
+        for _ in 0..<100 {
+          if preferences.isVisible { break }
+          await wait(100)
+        }
+        guard preferences.isVisible else { exit(55) }
         preferences.performClose(nil)
-        await wait(1800)
+        await waitForFold()
+        guard !preferences.isVisible, !presenting, settingsTimer == nil else { exit(56) }
         await shot("return")
-      }
+      } else { exit(55) }
     }
   }
 }

@@ -9,6 +9,10 @@ final class BlankSpace: NSObject {
     return wide.filter { $0.occlusionState.contains(.visible) }.max { $0.frame.maxX < $1.frame.maxX }
       ?? wide.max { $0.frame.maxX < $1.frame.maxX }
   }
+  private func display(for slot: NSWindow) -> NSScreen? {
+    let anchor = CGPoint(x: slot.frame.maxX - 1, y: slot.frame.midY)
+    return NSScreen.screens.first(where: { NSMouseInRect(anchor, $0.frame, false) }) ?? slot.screen
+  }
   private let panel: MenuStripPanel = {
     let panel = MenuStripPanel(
       contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -67,7 +71,7 @@ final class BlankSpace: NSObject {
     menuEnd = nil
     sync()
     guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
-      let screen = activeSlot?.screen
+      let slot = activeSlot, let screen = display(for: slot)
     else { return }
     let pid = app.processIdentifier
     let bounds = screen.frame
@@ -88,7 +92,8 @@ final class BlankSpace: NSObject {
       }
       let right = end
       DispatchQueue.main.async { [weak self = self] in
-        guard let self, active, activeSlot?.screen?.frame == bounds, right > bounds.minX,
+        guard let self, active, let slot = activeSlot, self.display(for: slot)?.frame == bounds,
+          right > bounds.minX,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
         else { return }
         menuEnd = right + 8
@@ -98,7 +103,7 @@ final class BlankSpace: NSObject {
   }
 
   @objc private func sync() {
-    guard active, let slot = activeSlot, let screen = slot.screen, slot.frame.width > 50,
+    guard active, let slot = activeSlot, let screen = display(for: slot), slot.frame.width > 50,
       slot.frame.height <= 48, slot.frame.maxY == screen.frame.maxY
     else {
       panel.orderOut(nil)

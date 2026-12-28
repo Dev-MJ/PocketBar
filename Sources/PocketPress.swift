@@ -9,8 +9,13 @@ final class PocketPress: NSView {
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
     backing: .buffered, defer: false)
   private var normalWidth: CGFloat = 0
-  var reservedWidth: CGFloat = 0
+  private var resizingFrom: CGPoint?
+  var reservedWidth: CGFloat = 0 {
+    willSet { resizingFrom = button?.window?.frame.origin }
+  }
   private var pressed: Int?
+  private var replicaDown: CGPoint?
+  private var replicaClick: (work: DispatchWorkItem, fire: () -> Void)?
 
   func install(on button: NSStatusBarButton) {
     guard let slot = button.window else { return }
@@ -33,13 +38,65 @@ final class PocketPress: NSView {
         self, selector: #selector(sync), name: name, object: slot)
     }
     _ = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+      if event.modifierFlags.contains(.command) { self?.cancelReplica() }
       self?.surface.ignoresMouseEvents = event.modifierFlags.contains(.command)
     }
     _ = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+      if event.modifierFlags.contains(.command) { self?.cancelReplica() }
       self?.surface.ignoresMouseEvents = event.modifierFlags.contains(.command)
       return event
     }
+    _ = NSEvent.addGlobalMonitorForEvents(
+      matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged]
+    ) { [weak self] event in self?.trackReplica(event) }
     sync()
+  }
+
+  // On an inactive display MenuBarAgent can use the first click only to
+  // move the status item. Confirm both endpoints against the relocated glyph.
+  private func trackReplica(_ event: NSEvent) {
+    if event.type == .leftMouseDragged {
+      replicaDown = nil
+      return
+    }
+    if event.type == .leftMouseDown { cancelReplica() }
+    guard event.type == .leftMouseDown || replicaDown != nil,
+      event.modifierFlags.intersection([.option, .command, .shift, .control]).isEmpty,
+      let point = event.screenPoint
+    else { return }
+    if event.type == .leftMouseDown {
+      guard let target = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) }),
+        target != button?.window?.screen, point.y > target.frame.maxY - 48
+      else { return }
+      replicaDown = point
+    } else if let down = replicaDown {
+      replicaDown = nil
+      let fire: () -> Void = { [weak self] in
+        guard let self else { return }
+        self.replicaClick = nil
+        guard self.surface.isVisible, NSMouseInRect(down, self.surface.frame, false),
+          NSMouseInRect(point, self.surface.frame, false),
+          let button = self.button, let action = button.action
+        else { return }
+        NSApp.sendAction(action, to: button.target, from: button)
+      }
+      let work = DispatchWorkItem(block: fire)
+      replicaClick = (work, fire)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+  }
+
+  func cancelReplica() {
+    replicaDown = nil
+    replicaClick?.work.cancel()
+    replicaClick = nil
+  }
+
+  func finishReplica() {
+    guard let pending = replicaClick else { return }
+    pending.work.cancel()
+    replicaClick = nil
+    pending.fire()
   }
 
   @objc func sync() {
@@ -50,6 +107,10 @@ final class PocketPress: NSView {
       surface.orderOut(nil)
       return
     }
+    // MenuBarAgent resizes the slot before shifting its origin. Its temporary
+    // right edge is over a neighbour, so keep the hit area still until it moves.
+    if slot.frame.origin == resizingFrom && surface.isVisible { return }
+    resizingFrom = nil
     if reservedWidth == 0 || normalWidth == 0 { normalWidth = slot.frame.width }
     var frame = slot.frame
     frame.origin.x = frame.maxX - normalWidth
@@ -60,15 +121,35 @@ final class PocketPress: NSView {
   }
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-  override func mouseDown(with event: NSEvent) { pressed = event.buttonNumber }
+  override func mouseDown(with event: NSEvent) {
+    cancelReplica()
+    pressed = event.buttonNumber
+  }
   override func rightMouseDown(with event: NSEvent) { mouseDown(with: event) }
   override func rightMouseUp(with event: NSEvent) { mouseUp(with: event) }
   override func mouseUp(with event: NSEvent) {
-    defer { pressed = nil }
-    guard pressed == event.buttonNumber,
-      bounds.contains(convert(event.locationInWindow, from: nil)),
-      let button, let action = button.action
-    else { return }
-    NSApp.sendAction(action, to: button.target, from: button)
+    let wasPressed = pressed == event.buttonNumber
+    pressed = nil
+    let inside = NSMouseInRect(convert(event.locationInWindow, from: nil), bounds, isFlipped)
+    if wasPressed {
+      guard inside, let button, let action = button.action else { return }
+      NSApp.sendAction(action, to: button.target, from: button)
+      return
+    }
+    if event.buttonNumber == 0, let down = replicaDown {
+      replicaDown = nil
+      guard inside, NSMouseInRect(down, surface.frame, false),
+        event.modifierFlags.intersection([.option, .command, .shift, .control]).isEmpty,
+        let button, let action = button.action
+      else { return }
+      NSApp.sendAction(action, to: button.target, from: button)
+    }
+  }
+}
+
+extension NSEvent {
+  var screenPoint: CGPoint? {
+    guard let location = cgEvent?.location, let primary = NSScreen.screens.first else { return nil }
+    return CGPoint(x: location.x, y: primary.frame.maxY - location.y)
   }
 }

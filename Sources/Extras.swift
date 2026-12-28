@@ -61,8 +61,11 @@ struct Extra {
       completion(source)
       return
     }
-    let eligible = source.indices.filter { screen.contains(source[$0].rect) }
-    guard let strip = CaptureBounds.strip(for: eligible.map { source[$0].rect }, in: screen) else {
+    let eligible: [(Int, CGRect)] = source.indices.compactMap { i in
+      guard let rect = CaptureBounds.capturableRect(source[i].rect, in: screen) else { return nil }
+      return (i, rect)
+    }
+    guard let strip = CaptureBounds.strip(for: eligible.map(\.1), in: screen) else {
       completion(source)
       return
     }
@@ -71,8 +74,8 @@ struct Extra {
         if let error { NSLog("PocketBar capture failed code=%ld", (error as NSError).code) }
         var result = source
         if let image {
-          for i in eligible {
-            if let cropped = cropSnapshot(image, in: strip, for: result[i].rect)
+          for (i, rect) in eligible {
+            if let cropped = cropSnapshot(image, in: strip, for: rect)
             {
               result[i].snapshot = cropped.image
               result[i].isMonochrome = cropped.monochrome
@@ -119,7 +122,8 @@ struct Extra {
     DispatchQueue.global(qos: .userInitiated).async {
       let positions = items.indices.compactMap { i -> (Int, CGRect)? in
         guard items[i].snapshot == nil,
-          let rect = frame(of: items[i].element, screen: menu), area.contains(rect)
+          let raw = frame(of: items[i].element, screen: menu),
+          let rect = CaptureBounds.capturableRect(raw, in: area)
         else { return nil }
         return (i, rect)
       }

@@ -34,17 +34,21 @@ extension PocketBar {
   private func refreshSettings() {
     guard settingsTimer != nil, preferences.isVisible, !preferences.isMiniaturized,
       !folded, !scanning, refreshID == nil, NSEvent.pressedMouseButtons == 0,
-      let edge = marker.button?.window?.frame, let window = toggle.button?.window,
-      edge.maxX <= window.frame.minX + 1, let screen = window.screen,
+      let divider = marker.button?.window, let window = toggle.button?.window,
+      let screen = window.screen, divider.screen == screen,
+      divider.frame.maxY == screen.frame.maxY, window.frame.maxY == screen.frame.maxY,
+      divider.frame.maxX <= window.frame.minX + 1,
       let primary = NSScreen.screens.first,
       AXIsProcessTrusted()
     else { return }
     let id = UUID()
+    let edge = divider.frame
+    let slot = window.frame
     refreshID = id
     guard
       let bounds = CaptureBounds.menuBar(
         screen: screen.frame, primaryTop: primary.frame.maxY,
-        slot: window.frame)
+        slot: slot)
     else {
       refreshID = nil
       return
@@ -58,7 +62,8 @@ extension PocketBar {
         guard self.refreshID == id else { return }
         let valid = {
           self.preferences.isVisible && !self.folded && !self.scanning
-            && self.marker.button?.window?.frame == edge && NSEvent.pressedMouseButtons == 0
+            && divider.frame == edge && window.frame == slot && window.screen == screen
+            && divider.screen == screen && NSEvent.pressedMouseButtons == 0
         }
         guard valid() else {
           self.refreshID = nil
@@ -70,7 +75,8 @@ extension PocketBar {
           a.key == b.key && a.rect == b.rect && a.name == b.name && CFEqual(a.element, b.element)
         }
         let needsRetry = self.extras.contains {
-          ($0.snapshot == nil || $0.usingCachedSnapshot) && area.contains($0.rect)
+          ($0.snapshot == nil || $0.usingCachedSnapshot)
+            && CaptureBounds.capturableRect($0.rect, in: area) != nil
         }
         guard changed || (needsRetry && CGPreflightScreenCaptureAccess()) else {
           self.refreshID = nil
