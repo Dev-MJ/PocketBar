@@ -2,6 +2,7 @@
 
 ## 0.0.5
 
+- Build 7 improves multi-display divider sizing and settled spacer placement across wide, mixed-size, and notched menu bars.
 - Build 6 fixes icons remaining visible on wide and mixed-size displays. Folding now uses adjacent temporary spacers sized for the narrowest menu bar.
 - Install PocketBar from the PocketBar repository on Apple Silicon Macs running macOS 26 or later.
 - Choose Update in the pocket menu to download, verify, install and relaunch using Sparkle. This first upgrade from 0.0.4 or earlier still requires a manual install or Homebrew.
