@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fix a build 7 issue that left 18 icons visible on each of two external displays after folding. macOS saved the divider position at 732 pt, while its measured distance from the right edge was 580 pt. Two placement attempts landed in the same gap, so PocketBar stopped searching early and discarded all 36 spacers.
+- Try the saved position first and verify that all spacers sit together beside the divider before saving the folded state. If placement fails, show the original icons and keep the previous preference.
+- Add `--saved-position-test` to the UI suite to repeat folding with the saved positions that reproduced the issue.
+- Keep the pocket clickable on a notched display when macOS hides its button and leaves the original slot empty after expanding.
+
 ## 0.0.5
 
 - Build 7 improves multi-display divider sizing and settled spacer placement across wide, mixed-size, and notched menu bars.

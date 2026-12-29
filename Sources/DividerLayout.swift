@@ -52,6 +52,7 @@ extension PocketBar {
     blankSpace.observe([marker] + spacers)
     for item in [marker] + spacers { item.length = plan.length }
     blankSpace.refreshMenu()
+    saveFoldedState()
   }
 
   func resetDividers() {
@@ -107,40 +108,6 @@ extension PocketBar {
     return CaptureBounds.adjacent([markerFrame] + spacerFrames, before: toggleFrame)
   }
 
-  // Keep only spacers forming a contiguous chain connected to marker before toggle.
-  private func pruneNonAdjacent() {
-    guard let toggleFrame = toggle.button?.window?.frame,
-      let markerFrame = marker.button?.window?.frame,
-      !toggleFrame.isEmpty, !markerFrame.isEmpty
-    else {
-      clearSpacers()
-      return
-    }
-    let valid = spacers.enumerated().compactMap { index, item -> (Int, CGRect)? in
-      guard let frame = item.button?.window?.frame,
-        !frame.isEmpty, abs(frame.minY - toggleFrame.minY) <= 2,
-        frame.maxX <= toggleFrame.minX + 1
-      else { return nil }
-      return (index, frame)
-    }
-    var keep = Set<Int>()
-    var chainLeft = markerFrame.minX
-    for (index, frame) in valid.sorted(by: { $0.1.maxX > $1.1.maxX })
-    where (-1...4).contains(chainLeft - frame.maxX) {
-      keep.insert(index)
-      chainLeft = frame.minX
-    }
-    var chainRight = markerFrame.maxX
-    for (index, frame) in valid.sorted(by: { $0.1.minX < $1.1.minX })
-    where !keep.contains(index) && (-1...4).contains(frame.minX - chainRight) {
-      keep.insert(index)
-      chainRight = frame.maxX
-    }
-    for index in spacers.indices.reversed() where !keep.contains(index) {
-      removeSpacer(at: index)
-    }
-  }
-
   private func waitForSettlement(
     expectedCount: Int, epoch: Int, timeout: TimeInterval,
     completion: @escaping (Bool) -> Void
@@ -180,88 +147,82 @@ extension PocketBar {
     after(0.05) { poll() }
   }
 
-  // Preferred positions are hints measured from the right. Verify one probe spacer
-  // beside marker first, then batch-spawn the remaining spacers at that proven position.
+  // The saved ordering hint and the current distance from the display edge can
+  // differ. Try the marker's own hint first, including its unsaved position.
   private func placeSpacers(_ plan: CaptureBounds.DividerPlan, epoch: Int) {
-    guard plan.count > 1, let screen = toggle.button?.window?.screen,
-      let edge = marker.button?.window?.frame, !edge.isEmpty
-    else {
+    guard plan.count > 1 else {
       applyDividerLengths(plan)
       return
     }
+    guard let screen = toggle.button?.window?.screen,
+      let edge = marker.button?.window?.frame, !edge.isEmpty
+    else {
+      unfoldTemporarily()
+      return
+    }
+    let saved = marker.autosaveName.flatMap {
+      UserDefaults.standard.object(forKey: "NSStatusItem Preferred Position \($0)") as? NSNumber
+    }.map { CGFloat($0.doubleValue) }
     let initial = max(0, (screen.frame.maxX - edge.minX).rounded())
-    probeAndBatch(plan, epoch: epoch, screen: screen, initial: initial)
-  }
-
-  private func probeAndBatch(
-    _ plan: CaptureBounds.DividerPlan, epoch: Int, screen: NSScreen, initial: CGFloat
-  ) {
     var low: CGFloat = 0
     var high = max(screen.frame.width, initial + 512)
-    var preferred = initial
-    var lastSlotMinX: CGFloat?
-    func finishUnsavedFallback() {
-      self.clearSpacers()
-      self.spawnSpacers(plan.count - 1, preferred: nil)
-      self.waitForSettlement(expectedCount: plan.count, epoch: epoch, timeout: 3.5) { allOK in
-        guard self.dividerEpoch == epoch else { return }
-        if !allOK {
-          self.pruneNonAdjacent()
-          self.targetPlan = nil
-        }
-        self.applyDividerLengths(plan)
-      }
-    }
-    func probe(_ attempt: Int) {
-      guard self.dividerEpoch == epoch else { return }
-      guard attempt < 8 else {
-        finishUnsavedFallback()
-        return
-      }
+
+    func probe(_ preferred: CGFloat?, onMiss: @escaping (CGFloat?) -> Void) {
       self.spawnSpacers(1, preferred: preferred)
       self.waitForSettlement(expectedCount: 2, epoch: epoch, timeout: 0.9) { settled in
         guard self.dividerEpoch == epoch else { return }
-        if settled {
-          let remaining = plan.count - 2
-          if remaining <= 0 {
-            self.applyDividerLengths(plan)
+        guard settled else {
+          var delta: CGFloat?
+          if let slot = self.spacers.last?.button?.window?.frame,
+            let marker = self.marker.button?.window?.frame,
+            !slot.isEmpty, abs(slot.minY - marker.minY) <= 2
+          {
+            delta = slot.minX - marker.minX
+          }
+          self.removeLastSpacer()
+          onMiss(delta)
+          return
+        }
+        guard plan.count > 2 else {
+          self.applyDividerLengths(plan)
+          return
+        }
+        self.spawnSpacers(plan.count - 2, preferred: preferred)
+        self.waitForSettlement(expectedCount: plan.count, epoch: epoch, timeout: 3.5) { allOK in
+          guard self.dividerEpoch == epoch else { return }
+          guard allOK else {
+            self.clearSpacers()
+            onMiss(nil)
             return
           }
-          self.spawnSpacers(remaining, preferred: preferred)
-          self.waitForSettlement(expectedCount: plan.count, epoch: epoch, timeout: 3.5) { allOK in
-            guard self.dividerEpoch == epoch else { return }
-            if !allOK {
-              self.pruneNonAdjacent()
-              self.targetPlan = nil
-            }
-            self.applyDividerLengths(plan)
+          self.applyDividerLengths(plan)
+        }
+      }
+    }
+
+    // Different hints can map to the same gap between menu items. Seeing the
+    // same frame twice doesn't mean the marker has no saved position.
+    func search(_ preferred: CGFloat, attempt: Int) {
+      probe(preferred) { delta in
+        guard let delta, attempt < 7 else {
+          if saved != nil {
+            probe(nil) { _ in self.unfoldTemporarily() }
+          } else {
+            self.unfoldTemporarily()
           }
           return
         }
-        if let slot = self.spacers.last?.button?.window?.frame,
-          let markerFrame = self.marker.button?.window?.frame,
-          !slot.isEmpty, abs(slot.minY - markerFrame.minY) <= 2
-        {
-          let delta = slot.minX - markerFrame.minX
-          // If increasing preferred position leaves the probe stuck at the same x to the
-          // right of marker, marker sits in the unsaved zone beyond saved preferred items.
-          if delta > 0, let prev = lastSlotMinX, abs(slot.minX - prev) <= 1 {
-            finishUnsavedFallback()
-            return
-          }
-          lastSlotMinX = slot.minX
-          if delta > 0 {
-            low = preferred
-            preferred = attempt == 0 ? min(high, preferred + delta + 16) : (low + high) / 2
-          } else {
-            high = preferred
-            preferred = attempt == 0 ? max(low, preferred + delta - 8) : (low + high) / 2
-          }
+        let next: CGFloat
+        if delta > 0 {
+          low = preferred
+          next = attempt == 0 ? min(high, preferred + delta + 16) : (low + high) / 2
+        } else {
+          high = preferred
+          next = attempt == 0 ? max(low, preferred + delta - 8) : (low + high) / 2
         }
-        self.removeLastSpacer()
-        probe(attempt + 1)
+        search(next, attempt: attempt + 1)
       }
     }
-    probe(0)
+    probe(saved) { _ in search(initial, attempt: 0) }
   }
 }

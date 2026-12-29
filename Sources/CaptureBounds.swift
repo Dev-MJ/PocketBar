@@ -37,6 +37,22 @@ enum CaptureBounds {
     return zip(sorted, sorted.dropFirst()).allSatisfy { (-1...4).contains($1.minX - $0.maxX) }
   }
 
+  // The notch's safe area can be shorter than the menu bar. Check horizontal
+  // clearance on the same row and reject hidden bars and occupied slots.
+  static func hiddenPocket(
+    in area: CGRect, items: [(frame: CGRect, pocket: Bool, visible: Bool)]
+  ) -> CGRect? {
+    let row = items.filter {
+      $0.frame.maxY == area.maxY && $0.frame.minX >= area.minX && $0.frame.maxX <= area.maxX
+    }
+    let shown = row.filter(\.visible)
+    guard !shown.isEmpty, !shown.contains(where: \.pocket),
+      let slot = row.first(where: \.pocket)?.frame,
+      !items.contains(where: { $0.visible && $0.frame.intersects(slot) })
+    else { return nil }
+    return slot
+  }
+
   // Only the system status window determines the height. AX rectangles from
   // other apps may be stale or overlap content below the menu bar.
   static func menuBar(screen: CGRect, primaryTop: CGFloat, slot: CGRect) -> CGRect? {

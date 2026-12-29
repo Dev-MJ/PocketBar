@@ -19,6 +19,21 @@ struct CaptureBoundsTests {
     precondition(clipped.maxY == bar.maxY && bar.contains(clipped))
     let notchMenu = CGRect(x: 0, y: 0, width: 1512, height: 38)
     let rightArea = CGRect(x: 842, y: 944, width: 670, height: 38)
+    // The notched display can hide the pocket even when its slot is clear.
+    let notch = CGRect(x: 828, y: 939, width: 668, height: 28)
+    let pocket = CGRect(x: 832, y: 929, width: 35, height: 38)
+    let original = CGRect(x: 867, y: 929, width: 114, height: 38)
+    precondition(CaptureBounds.hiddenPocket(
+      in: notch, items: [(pocket, true, false), (original, false, true)]) == pocket)
+    for items in [
+      [(pocket, true, true), (original, false, true)],
+      [(pocket, true, false), (original.offsetBy(dx: -1, dy: 0), false, true)],
+      [(pocket.offsetBy(dx: -5, dy: 0), true, false), (original, false, true)],
+      [(pocket, true, false), (original, false, false)],
+      [(pocket, true, false), (original, true, true)],
+    ] {
+      precondition(CaptureBounds.hiddenPocket(in: notch, items: items) == nil)
+    }
     let visible = CaptureBounds.captureArea(
       menu: notchMenu, rightArea: rightArea, dividerX: 1200)
     precondition(visible.contains(CGRect(x: 842, y: 0, width: 36, height: 38)))

@@ -5,6 +5,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   let transition = BarTransition()
   let pocketIcon = PocketIcon()
   let pocketPress = PocketPress()
+  let notchPocket = NotchPocket()
   let blankSpace = BlankSpace()
   let updateChecker = UpdateChecker()
   @MainActor private lazy var updateInstaller = UpdateInstaller()
@@ -203,6 +204,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   @objc func displayChanged() {
     displayRefresh?.cancel()
+    notchPocket.update(nil)
     let work = DispatchWorkItem { [weak self] in
       guard let self, let button = self.toggle.button, let anchor = button.window,
         let screen = anchor.screen else { return }
@@ -213,6 +215,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       self.pocketPress.finishReplica()
       self.resize()
       self.pocketIcon.render(on: button, leadingSpace: self.inlineWidth)
+      self.notchPocket.update(self.folded || self.scanning ? nil : button)
       self.blankSpace.refreshMenu()
     }
     displayRefresh = work
@@ -229,6 +232,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   func update() {
     updateToggle()
+    notchPocket.update(folded || scanning ? nil : toggle.button)
     blankSpace.active = folded && !revealing
     marker.button?.title = folded ? "" : "│"
     marker.button?.window?.ignoresMouseEvents = true
@@ -241,7 +245,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
-  private func saveFoldedState() {
+  func saveFoldedState() {
     #if !UX_TEST
       UserDefaults.standard.set(folded, forKey: "folded")
     #endif
@@ -339,6 +343,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
           guard ticket == self.generation else { return false }
           if valid() { return true }
           self.scanning = false
+          self.notchPocket.update(self.toggle.button)
           if attempt < 6 { retry() }
           return false
         }
@@ -368,7 +373,6 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
           self.scannedWithAccess = canRead
           self.scannedWithCapture = canCapture
           self.folded = true
-          self.saveFoldedState()
           self.update()
           if !isCheck {
             let width = max(
@@ -457,7 +461,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       ] {
         menu.addItem(withTitle: label, action: action, keyEquivalent: "").target = self
       }
-      menu.popUp(positioning: nil, at: NSPoint(x: inlineWidth, y: -4), in: toggle.button)
+      menu.popUp(positioning: nil, at: NSPoint(x: inlineWidth, y: -4),
+        in: notchPocket.menuAnchor ?? toggle.button)
       restartCollapseTimer()
     } else if revealing {
       endReveal()

@@ -47,9 +47,11 @@ extension PocketBar {
     let pocketKey = "PocketBarTestPocket_\(getpid())"
     let boundaryKey = "PocketBarTestBoundary_\(getpid())"
     let sampleKey = "PocketBarTestSample_\(getpid())"
-    UserDefaults.standard.set(420.0, forKey: "NSStatusItem Preferred Position \(pocketKey)")
-    UserDefaults.standard.set(460.0, forKey: "NSStatusItem Preferred Position \(boundaryKey)")
-    UserDefaults.standard.set(500.0, forKey: "NSStatusItem Preferred Position \(sampleKey)")
+    // Saved positions can exceed the measured distance from the display edge.
+    let distant = CommandLine.arguments.contains("--saved-position-test")
+    UserDefaults.standard.set(distant ? 697.0 : 420.0, forKey: "NSStatusItem Preferred Position \(pocketKey)")
+    UserDefaults.standard.set(distant ? 732.0 : 460.0, forKey: "NSStatusItem Preferred Position \(boundaryKey)")
+    UserDefaults.standard.set(distant ? 772.0 : 500.0, forKey: "NSStatusItem Preferred Position \(sampleKey)")
     toggle.autosaveName = pocketKey
     marker.autosaveName = boundaryKey
     sample?.autosaveName = sampleKey
@@ -66,12 +68,6 @@ extension PocketBar {
         self.after(0.1) { poll() }
       }
       self.after(0.1) { poll() }
-    }
-    func dividerSettled() -> Bool {
-      let hidden = sample?.button?.window?.occlusionState.contains(.visible) == false
-      let visible = toggle.button?.window?.occlusionState.contains(.visible) == true
-      return folded && hidden && visible && spacers.count + 1 == dividerPlan.count
-        && marker.length == dividerPlan.length
     }
     waitUntil(2.5, {
       self.sample?.button?.window?.occlusionState.contains(.visible) == true
@@ -92,7 +88,7 @@ extension PocketBar {
         }
         return
       }
-      waitUntil(5.0, dividerSettled) { _ in
+      waitUntil(5.0, self.dividerSettled) { _ in
         self.checkDivider(cleanup: cleanup)
         self.expand()
         waitUntil(3.0, {
@@ -104,7 +100,7 @@ extension PocketBar {
             exit(73)
           }
           self.fold()
-          waitUntil(5.0, dividerSettled) { _ in
+          waitUntil(5.0, self.dividerSettled) { _ in
             self.checkDivider(cleanup: cleanup)
             cleanup()
             NSLog("Login folded=1 hidden=1")
@@ -115,14 +111,20 @@ extension PocketBar {
     }
   }
 
+  private func dividerSettled() -> Bool {
+    guard folded, sample?.button?.window?.occlusionState.contains(.visible) == false,
+      let button = toggle.button?.window, button.occlusionState.contains(.visible),
+      dividerWindows.count == dividerPlan.count, marker.length == dividerPlan.length
+    else { return false }
+    return CaptureBounds.adjacent(dividerWindows.map(\.frame), before: button.frame)
+  }
+
   private func checkDivider(cleanup: () -> Void) {
     let hidden = sample?.button?.window?.occlusionState.contains(.visible) == false
     let visible = toggle.button?.window?.occlusionState.contains(.visible) == true
     print("displays", NSScreen.screens.map { $0.frame.width }, "folded", folded, "hidden", hidden,
       "pocket", visible, "frames", dividerWindows.map { $0.frame })
-    guard folded, hidden, visible, spacers.count + 1 == dividerPlan.count,
-      marker.length == dividerPlan.length
-    else {
+    guard dividerSettled() else {
       cleanup()
       exit(72)
     }
