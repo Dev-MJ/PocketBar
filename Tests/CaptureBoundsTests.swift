@@ -75,6 +75,27 @@ struct CaptureBoundsTests {
         layout: intervening, onNotchedScreen: false, narrowestNotchRightWidth: 640,
         rightOffsetFromScreenEnd: 700) == 0)
 
-    print("Menu bar capture bounds verified")
+    let single = CaptureBounds.dividerPlan([(2560, nil)])
+    precondition(single.count == 2 && single.length == 1240)
+    for widths: [(CGFloat, CGFloat?)] in [
+      [(2560, nil), (1920, nil)], [(1512, 670), (3440, nil)], [(1728, 780)],
+      [(1440, nil), (5120, nil), (1920, nil)]
+    ] {
+      let plan = CaptureBounds.dividerPlan(widths)
+      precondition(plan == CaptureBounds.dividerPlan(Array(widths.reversed())))
+      let slot = plan.length + 16
+      for (width, notch) in widths {
+        precondition(slot < width / 2 && slot < (notch ?? width))
+        precondition(slot * CGFloat(plan.count) >= (notch ?? width) - 64)
+      }
+    }
+    let divider = CGRect(x: -280, y: 970, width: 28, height: 30)
+    let helper = CGRect(x: -252, y: 970, width: 16, height: 30)
+    precondition(CaptureBounds.adjacent([helper, divider], before: slot))
+    for offset in [CGPoint(x: -12, y: 0), CGPoint(x: 10, y: 0), CGPoint(x: 0, y: 30)] {
+      precondition(!CaptureBounds.adjacent(
+        [divider, helper.offsetBy(dx: offset.x, dy: offset.y)], before: slot))
+    }
+    print("Menu bar capture bounds and multi-display divider placement verified")
   }
 }

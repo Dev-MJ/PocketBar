@@ -7,7 +7,6 @@ final class BlankSpace: NSObject {
   private var activeSlot: NSWindow? {
     let wide = slots.filter { $0.frame.width > 50 && $0.frame.height <= 48 }
     return wide.filter { $0.occlusionState.contains(.visible) }.max { $0.frame.maxX < $1.frame.maxX }
-      ?? wide.max { $0.frame.maxX < $1.frame.maxX }
   }
   private func display(for slot: NSWindow) -> NSScreen? {
     let anchor = CGPoint(x: slot.frame.maxX - 1, y: slot.frame.midY)
@@ -114,7 +113,13 @@ final class BlankSpace: NSObject {
       panel.orderOut(nil)
       return
     }
-    let region = slot.frame.intersection(
+    var covered = slot.frame
+    for other in slots.sorted(by: { $0.frame.maxX > $1.frame.maxX })
+    where other.occlusionState.contains(.visible) && other.frame.width > 50
+      && other.frame.maxY == covered.maxY && abs(other.frame.maxX - covered.minX) <= 1 {
+      covered = covered.union(other.frame)
+    }
+    let region = covered.intersection(
       CGRect(
         x: left, y: screen.frame.minY,
         width: screen.frame.maxX - left, height: screen.frame.height))

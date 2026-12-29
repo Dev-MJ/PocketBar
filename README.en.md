@@ -30,6 +30,8 @@ brew install --cask pocketbar
 
 On 0.0.4 or earlier, quit and replace the app from the latest ZIP once. Starting with 0.0.5, right-click the pocket and choose **Update** when a release is available. PocketBar downloads, verifies, installs and relaunches automatically.
 
+**0.0.5 build 6** fixes icons remaining visible after collapsing. The first 0.0.5 build cannot detect same-version updates. Use the Homebrew command below or replace the app from the latest ZIP once.
+
 For Homebrew installs, quit PocketBar and run `brew update && brew upgrade --cask --greedy pocketbar` to update.
 
 Only if you installed from the old `dev-mj/tap`, quit the app, run these commands, then follow the Homebrew install steps above. Your preferences are preserved.
@@ -61,7 +63,7 @@ brew untap dev-mj/tap
 
 PocketBar takes snapshots of the menu bar when opening Settings, updating the list or collapsing icons. Expand and collapse again to refresh changed icons. PocketBar samples the colors above and below each icon to remove the menu bar background. Details with little contrast may fade. PocketBar retries missing icons and may briefly narrow its own button and divider on displays with a notch. It then falls back to the last capture in memory, which may show an older status, and finally to the app icon. Hover for names. PocketBar captures the empty strip after collapse and may capture the area again during direct activation to mask system movement. It uses the system transition with Reduce Motion or without a background image. Images stay in memory and are never saved or transmitted. No audio is recorded.
 
-When collapsed, the divider (`│`) spans the width of the widest connected display to hide the icons on its left across all menu bars. Expanding restores the divider’s original width and preserves the icon order. Results vary by display layout and macOS version. Placement uses app identity, AXIdentifier and occurrence order. Identical items may swap settings when reordered. Fixed, offscreen or inaccessible items may be missing or fail to open.
+When collapsed, PocketBar adds temporary spacers to hide icons on the left. Each spacer stays below half the width of every connected display. Expanding restores the divider’s original width and preserves the icon order. Results vary by display layout and macOS version. Placement uses app identity, AXIdentifier and occurrence order. Identical items may swap settings when reordered. Fixed, offscreen or inaccessible items may be missing or fail to open.
 
 ## Build and test
 

@@ -9,7 +9,7 @@ extension PocketBar {
       folded = true
       update()
       await wait(650)
-      guard marker.length == NSScreen.screens.map({ $0.frame.width }).max() else { exit(72) }
+      guard marker.length == dividerPlan.length, spacers.count + 1 == dividerPlan.count else { exit(72) }
       let widths: [CGFloat] = [20, 27.4, 69.6, 122, 20, 32.3, 44, 52, 20, 20]
       extras = (0..<22).map { i in
         let size = NSSize(width: widths[i % widths.count], height: 22)

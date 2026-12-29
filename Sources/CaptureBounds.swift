@@ -1,6 +1,28 @@
 import CoreGraphics
 
 enum CaptureBounds {
+  struct DividerPlan: Equatable {
+    let count: Int
+    let length: CGFloat
+  }
+
+  static func dividerPlan(_ screens: [(width: CGFloat, notchRight: CGFloat?)]) -> DividerPlan {
+    // Allow for the system's 16pt padding and leave 24pt below the half-width limit.
+    let caps = screens.map { min($0.width / 2, $0.notchRight ?? $0.width) }
+    let slot = max(32, floor(caps.min() ?? 720) - 24)
+    let span = screens.map { $0.notchRight ?? $0.width }.max() ?? 1440
+    // The pocket and system items occupy at least 64pt on the right.
+    return DividerPlan(count: max(1, Int(ceil((span - 64) / slot))), length: slot - 16)
+  }
+
+  static func adjacent(_ frames: [CGRect], before toggle: CGRect) -> Bool {
+    let sorted = frames.sorted { $0.minX < $1.minX }
+    guard !sorted.isEmpty, !toggle.isEmpty, sorted.allSatisfy({
+      !$0.isEmpty && abs($0.minY - toggle.minY) <= 2 && $0.maxX <= toggle.minX + 1
+    }) else { return false }
+    return zip(sorted, sorted.dropFirst()).allSatisfy { (-1...4).contains($1.minX - $0.maxX) }
+  }
+
   // Only the system status window determines the height. AX rectangles from
   // other apps may be stale or overlap content below the menu bar.
   static func menuBar(screen: CGRect, primaryTop: CGFloat, slot: CGRect) -> CGRect? {

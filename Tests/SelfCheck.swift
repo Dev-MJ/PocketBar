@@ -47,13 +47,40 @@ extension PocketBar {
     after(0.6) {
       guard self.sample?.button?.window?.occlusionState.contains(.visible) == true else { exit(71) }
       self.fold()
-      self.after(2) {
-        let hidden = self.sample?.button?.window?.occlusionState.contains(.visible) == false
-        NSLog("Login folded=%d hidden=%d", self.folded, hidden)
-        guard self.folded, hidden else { exit(72) }
-        NSApp.terminate(nil)
+      if CommandLine.arguments.contains("--hotplug-test") {
+        self.after(2) { self.checkDivider() }
+        self.after(7) { self.checkDivider() }
+        self.after(13) {
+          self.checkDivider()
+          NSApp.terminate(nil)
+        }
+        return
+      }
+      self.after(3) {
+        self.checkDivider()
+        self.expand()
+        self.after(0.8) {
+          guard self.spacers.isEmpty, self.marker.length == 12,
+            self.sample?.button?.window?.occlusionState.contains(.visible) == true
+          else { exit(73) }
+          self.fold()
+          self.after(3) {
+            self.checkDivider()
+            NSLog("Login folded=1 hidden=1")
+            NSApp.terminate(nil)
+          }
+        }
       }
     }
+  }
+
+  private func checkDivider() {
+    let hidden = sample?.button?.window?.occlusionState.contains(.visible) == false
+    let visible = toggle.button?.window?.occlusionState.contains(.visible) == true
+    print("displays", NSScreen.screens.map { $0.frame.width }, "folded", folded, "hidden", hidden,
+      "pocket", visible, "frames", dividerWindows.map { $0.frame })
+    guard folded, hidden, visible, spacers.count + 1 == dividerPlan.count,
+      marker.length == dividerPlan.length else { exit(72) }
   }
 
   func check() {

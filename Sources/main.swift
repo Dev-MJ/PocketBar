@@ -62,7 +62,11 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let testing = false
   #endif
 
-  private func configureDivider(_ item: NSStatusItem) {
+  var spacers = [NSStatusItem]()
+  var dividerEpoch = 0
+  var targetPlan: CaptureBounds.DividerPlan?
+
+  func configureDivider(_ item: NSStatusItem) {
     item.button?.isEnabled = false
     (item.button?.cell as? NSButtonCell)?.highlightsBy = []
     item.button?.setAccessibilityElement(false)
@@ -185,7 +189,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   func applicationWillTerminate(_ notification: Notification) {
     restoreCaptureSlots()
-    marker.length = 12
+    resetDividers()
   }
 
   func after(_ seconds: Double, _ action: @escaping () -> Void) {
@@ -215,15 +219,6 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
   }
 
-  @objc func resize() {
-    guard folded && !revealing else { return }
-    // MenuBarAgent mirrors the divider length on every display. Size it once
-    // for the widest menu bar, including when a smaller display is active.
-    if let width = NSScreen.screens.map({ $0.frame.width }).max(), marker.length != width {
-      marker.length = width
-    }
-  }
-
   func updateToggle() {
     guard let button = toggle.button else { return }
     pocketIcon.setExpanded(presenting || !folded, on: button)
@@ -242,7 +237,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     if folded && !revealing {
       resize()
     } else {
-      marker.length = 12
+      resetDividers()
     }
   }
 

@@ -37,6 +37,7 @@ mkdir -p "$output"
 stage=$(mktemp -d "$output/stage.XXXXXX")
 app="$stage/PocketBar.app"
 archive="PocketBar-$version-macOS-arm64.zip"
+buildNumber=$(plutil -extract CFBundleVersion raw Info.plist)
 minimum=$(plutil -extract LSMinimumSystemVersion raw Info.plist)
 if [[ ${1:-} == --notarize ]]; then
   export NOTARIZE_BUILD=1 SIGN_IDENTITY="$identity"
@@ -99,7 +100,7 @@ if [[ ${1:-} == --notarize ]]; then
 fi
 shasum -a 256 "$archive" > "$archive.sha256"
 digest=$(awk '{print $1}' "$archive.sha256")
-sed -E -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$digest\"/" "$cask" > pocketbar.rb
+sed -E -e "s/^  version .*/  version \"$version,$buildNumber\"/" -e "s/^  sha256 .*/  sha256 \"$digest\"/" "$cask" > pocketbar.rb
 ruby -c pocketbar.rb
 mv "$archive" "$archive.sha256" pocketbar.rb "$output/"
 echo "Archive: $output/$archive"
