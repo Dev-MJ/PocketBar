@@ -10,9 +10,13 @@ PocketBar 是適用於 macOS 26 及後續版本的選單列 App。點一下口�
 
 ## 安裝
 
-[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+### [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest)
 
 需要 Apple Silicon 和 macOS 26 或更新版本。GitHub Releases 中的 App 已使用 Developer ID 簽署並通過 Apple 公證。解壓縮 ZIP 後，將 `PocketBar.app` 移至「應用程式」檔案夾。從舊的臨時簽署版本升級後，可能需要重新授權。
+
+### Homebrew
 
 使用 Homebrew 安裝時，請執行以下指令。如果已手動安裝，請先結束 App 並將其移出「應用程式」資料夾。
 
@@ -22,7 +26,18 @@ brew trust --cask dev-mj/pocketbar/pocketbar
 brew install --cask pocketbar
 ```
 
+### 更新
+
+使用 0.0.4 或更早版本時，請結束 App 並用最新 ZIP 中的 App 手動替換一次。從 0.0.5 開始，有新版本時按右鍵點選口袋並選擇更新，即可自動下載、驗證簽章、安裝並重新啟動。
+
 若透過 Homebrew 安裝，請結束 App 並執行 `brew update && brew upgrade --cask --greedy pocketbar` 更新。
+
+僅在透過舊版 `dev-mj/tap` 安裝時，結束 App 並執行以下指令，再按照上方 Homebrew 步驟安裝。設定會保留。
+
+```sh
+brew uninstall --cask dev-mj/tap/pocketbar
+brew untap dev-mj/tap
+```
 
 ## 初次設定
 

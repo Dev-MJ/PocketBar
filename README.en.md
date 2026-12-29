@@ -10,9 +10,13 @@ PocketBar groups hidden icons on macOS 26 and later. Click the pocket button to 
 
 ## Install
 
-[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+### [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest)
 
 Requires Apple Silicon and macOS 26 or later. The app in the GitHub Releases ZIP is signed with Developer ID and notarized by Apple. Unzip it and move `PocketBar.app` to Applications. You may need to grant permissions again when upgrading from the previous ad hoc build.
+
+### Homebrew
 
 To install with Homebrew, run the command below. If you installed PocketBar manually, quit it and move it out of Applications first.
 
@@ -22,7 +26,18 @@ brew trust --cask dev-mj/pocketbar/pocketbar
 brew install --cask pocketbar
 ```
 
+### Updates
+
+On 0.0.4 or earlier, quit and replace the app from the latest ZIP once. Starting with 0.0.5, right-click the pocket and choose **Update** when a release is available. PocketBar downloads, verifies, installs and relaunches automatically.
+
 For Homebrew installs, quit PocketBar and run `brew update && brew upgrade --cask --greedy pocketbar` to update.
+
+Only if you installed from the old `dev-mj/tap`, quit the app, run these commands, then follow the Homebrew install steps above. Your preferences are preserved.
+
+```sh
+brew uninstall --cask dev-mj/tap/pocketbar
+brew untap dev-mj/tap
+```
 
 ## Get started
 

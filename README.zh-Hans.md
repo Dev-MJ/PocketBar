@@ -10,9 +10,13 @@ PocketBar 是一款适用于 macOS 26 及更高版本的菜单栏应用。点击
 
 ## 安装
 
-[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+### [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest)
 
 需要 Apple Silicon 和 macOS 26 或更高版本。GitHub Releases 中的应用已使用 Developer ID 签名并通过 Apple 公证。解压 ZIP 后，将 `PocketBar.app` 移至“应用程序”文件夹。从旧的临时签名版本升级后，可能需要重新授权。
+
+### Homebrew
 
 使用 Homebrew 安装时，请运行以下命令。如果已手动安装，请先退出并将应用移出“应用程序”文件夹。
 
@@ -22,7 +26,18 @@ brew trust --cask dev-mj/pocketbar/pocketbar
 brew install --cask pocketbar
 ```
 
+### 更新
+
+使用 0.0.4 或更早版本时，请退出应用并用最新 ZIP 中的应用手动替换一次。从 0.0.5 开始，有新版本时右键点击口袋并选择更新，即可自动下载、验证签名、安装并重启。
+
 如果通过 Homebrew 安装，请退出应用并运行 `brew update && brew upgrade --cask --greedy pocketbar` 更新。
+
+仅在通过旧版 `dev-mj/tap` 安装时，退出应用并运行以下命令，再按上面的 Homebrew 步骤安装。设置将保留。
+
+```sh
+brew uninstall --cask dev-mj/tap/pocketbar
+brew untap dev-mj/tap
+```
 
 ## 初次设置
 

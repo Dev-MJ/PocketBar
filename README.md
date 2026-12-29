@@ -10,9 +10,13 @@ macOS 26 이상에서 사용할 수 있는 메뉴 막대 앱입니다. 접어 �
 
 ## 설치
 
-[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+### [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest)
 
 Apple Silicon과 macOS 26 이상이 필요합니다. GitHub Releases의 ZIP은 Developer ID로 서명하고 Apple 공증을 받았습니다. ZIP을 풀고 `PocketBar.app`을 응용 프로그램 폴더로 옮기세요. 이전 임시 서명 버전에서 업데이트하면 권한을 다시 허용해야 할 수 있습니다.
+
+### Homebrew
 
 Homebrew로 설치하려면 아래 명령을 실행하세요. 수동으로 설치한 앱이 있다면 먼저 종료하고 응용 프로그램 폴더에서 다른 위치로 옮기세요.
 
@@ -22,7 +26,18 @@ brew trust --cask dev-mj/pocketbar/pocketbar
 brew install --cask pocketbar
 ```
 
+### 업데이트
+
+0.0.4 이하에서는 이번 한 번만 앱을 종료하고 최신 ZIP의 앱으로 교체하세요. 0.0.5부터는 새 버전이 있을 때 주머니 버튼을 우클릭하고 **업데이트하기**를 누르면 다운로드, 서명 검증, 설치와 재실행이 자동으로 진행됩니다.
+
 Homebrew로 설치한 경우 앱을 종료한 뒤 `brew update && brew upgrade --cask --greedy pocketbar`로 업데이트할 수 있습니다.
+
+기존 `dev-mj/tap`으로 설치한 경우에만 앱을 종료하고 아래 명령을 실행한 뒤 위의 Homebrew 설치 절차를 따르세요. 설정은 유지됩니다.
+
+```sh
+brew uninstall --cask dev-mj/tap/pocketbar
+brew untap dev-mj/tap
+```
 
 ## 처음 설정하기
 

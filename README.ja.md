@@ -10,9 +10,13 @@ PocketBar は macOS 26 以降向けのメニューバーアプリです。ポケ
 
 ## インストール
 
-[GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+### [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest)
 
 Apple Silicon と macOS 26 以降が必要です。GitHub Releases の ZIP に含まれるアプリは Developer ID で署名され、Apple の公証を受けています。ZIP を展開して `PocketBar.app` を「アプリケーション」に移動してください。以前のアドホック署名版から更新すると、権限の再設定が必要になる場合があります。
+
+### Homebrew
 
 Homebrew でインストールするには次のコマンドを実行します。手動でインストールした場合は、先に終了して「アプリケーション」から別の場所へ移動してください。
 
@@ -22,7 +26,18 @@ brew trust --cask dev-mj/pocketbar/pocketbar
 brew install --cask pocketbar
 ```
 
+### アップデート
+
+0.0.4 以前では、今回だけアプリを終了して最新の ZIP 内のアプリに置き換えてください。0.0.5 以降は新しいバージョンがあるときにポケットを右クリックしてアップデートを選ぶと、ダウンロード、署名の検証、インストール、再起動が自動で行われます。
+
 Homebrew でインストールした場合は、アプリを終了して `brew update && brew upgrade --cask --greedy pocketbar` で更新できます。
+
+旧 `dev-mj/tap` からインストールした場合のみ、アプリを終了して以下を実行し、上記の Homebrew の手順で再インストールしてください。設定は保持されます。
+
+```sh
+brew uninstall --cask dev-mj/tap/pocketbar
+brew untap dev-mj/tap
+```
 
 ## 初期設定
 
