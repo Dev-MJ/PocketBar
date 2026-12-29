@@ -29,6 +29,6 @@ Increment both CFBundleVersion and CFBundleShortVersionString before packaging. 
 
 After a successful build, attach the ZIP, its SHA-256 file and the signed `appcast.xml` from `build/releases/notarized/` to the same draft GitHub release. Use a tag of `v` followed by CFBundleShortVersionString and publish it as the latest stable release. Keep filenames and signed files unchanged. Verify the upgrade from the previous Sparkle-enabled release on a test Mac. Users on 0.0.4 and earlier need one manual installation.
 
-After publishing, copy only the notarized build’s generated `pocketbar.rb` to `Casks/pocketbar.rb` in `Dev-MJ/homebrew-tap`. Check that its SHA-256 matches the published ZIP.
+After publishing, verify the ZIP digest against GitHub and copy `build/releases/notarized/pocketbar.rb` to `Casks/pocketbar.rb` in this repository. Commit and push the updated cask to main so Homebrew users receive the new version.
 
 The default `zsh Tools/package.sh` builds an ad hoc archive locally without submitting it to Apple.

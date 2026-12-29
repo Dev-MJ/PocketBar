@@ -2,7 +2,7 @@
 # Default to a local package. Only --notarize submits an app to Apple.
 set -eu
 cd "${0:A:h}/.."
-template="$PWD/Tools/pocketbar.rb.in"
+cask="$PWD/Casks/pocketbar.rb"
 output="$PWD/build/releases"
 case "${1:-}" in
   "") ;;
@@ -99,7 +99,7 @@ if [[ ${1:-} == --notarize ]]; then
 fi
 shasum -a 256 "$archive" > "$archive.sha256"
 digest=$(awk '{print $1}' "$archive.sha256")
-sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$digest/g" "$template" > pocketbar.rb
+sed -E -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$digest\"/" "$cask" > pocketbar.rb
 ruby -c pocketbar.rb
 mv "$archive" "$archive.sha256" pocketbar.rb "$output/"
 echo "Archive: $output/$archive"

@@ -17,10 +17,12 @@ Requires Apple Silicon and macOS 26 or later. The app in the GitHub Releases ZIP
 To install with Homebrew, run the command below. If you installed PocketBar manually, quit it and move it out of Applications first.
 
 ```sh
-brew tap dev-mj/tap
-brew trust --cask dev-mj/tap/pocketbar
-brew install --cask dev-mj/tap/pocketbar
+brew tap dev-mj/pocketbar https://github.com/Dev-MJ/PocketBar.git
+brew trust --cask dev-mj/pocketbar/pocketbar
+brew install --cask pocketbar
 ```
+
+For Homebrew installs, quit PocketBar and run `brew update && brew upgrade --cask --greedy pocketbar` to update.
 
 ## Get started
 

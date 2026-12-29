@@ -17,10 +17,12 @@ PocketBar 是適用於 macOS 26 及後續版本的選單列 App。點一下口�
 使用 Homebrew 安裝時，請執行以下指令。如果已手動安裝，請先結束 App 並將其移出「應用程式」資料夾。
 
 ```sh
-brew tap dev-mj/tap
-brew trust --cask dev-mj/tap/pocketbar
-brew install --cask dev-mj/tap/pocketbar
+brew tap dev-mj/pocketbar https://github.com/Dev-MJ/PocketBar.git
+brew trust --cask dev-mj/pocketbar/pocketbar
+brew install --cask pocketbar
 ```
+
+若透過 Homebrew 安裝，請結束 App 並執行 `brew update && brew upgrade --cask --greedy pocketbar` 更新。
 
 ## 初次設定
 
