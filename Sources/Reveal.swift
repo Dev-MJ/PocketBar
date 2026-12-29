@@ -39,7 +39,7 @@ final class Reveal {
     cancel()
     self.divider = divider
     revealWidth = width
-    guard let screen = anchor.screen, let primary = NSScreen.screens.first
+    guard let screen = anchor.screen, canAnimate(on: screen), let primary = NSScreen.screens.first
     else { return }
     let right = anchor.frame.minX
     let left = max(screen.frame.minX, right - width - ceil(screen.frame.width * 0.5))
@@ -114,8 +114,13 @@ final class Reveal {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { finish(nil) }
   }
 
+  // A single captured strip cannot follow mirrored layouts or items crossing the notch.
+  private func canAnimate(on screen: NSScreen) -> Bool {
+    NSScreen.screens.count == 1 && screen.auxiliaryTopRightArea == nil
+  }
+
   func play(anchor: NSWindow?, items: [Extra], opening: Bool, edge: CGRect? = nil) {
-    guard let anchor, let screen = anchor.screen, let background,
+    guard let anchor, let screen = anchor.screen, canAnimate(on: screen), let background,
       !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
       abs(area.maxX - anchor.frame.minX) < 2, area.maxY == screen.frame.maxY,
       screen.frame.contains(area)

@@ -14,7 +14,8 @@ final class PocketPress: NSView {
     willSet { resizingFrom = button?.window?.frame.origin }
   }
   private var pressed: Int?
-  private var replicaDown: CGPoint?
+  private var replicaDown: (point: CGPoint, button: Int)?
+  var openReplicaMenu: (() -> Void)?
   private var replicaClick: (work: DispatchWorkItem, fire: () -> Void)?
 
   func install(on button: NSStatusBarButton) {
@@ -47,7 +48,8 @@ final class PocketPress: NSView {
       return event
     }
     _ = NSEvent.addGlobalMonitorForEvents(
-      matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged]
+      matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged,
+        .rightMouseDown, .rightMouseUp, .rightMouseDragged]
     ) { [weak self] event in self?.trackReplica(event) }
     sync()
   }
@@ -55,30 +57,32 @@ final class PocketPress: NSView {
   // On an inactive display MenuBarAgent can use the first click only to
   // move the status item. Confirm both endpoints against the relocated glyph.
   private func trackReplica(_ event: NSEvent) {
-    if event.type == .leftMouseDragged {
+    if event.type == .leftMouseDragged || event.type == .rightMouseDragged {
       replicaDown = nil
       return
     }
-    if event.type == .leftMouseDown { cancelReplica() }
-    guard event.type == .leftMouseDown || replicaDown != nil,
+    let isDown = event.type == .leftMouseDown || event.type == .rightMouseDown
+    if isDown { cancelReplica() }
+    guard isDown || replicaDown?.button == event.buttonNumber,
       event.modifierFlags.intersection([.option, .command, .shift, .control]).isEmpty,
       let point = event.screenPoint
     else { return }
-    if event.type == .leftMouseDown {
+    if isDown {
       guard let target = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) }),
         target != button?.window?.screen, point.y > target.frame.maxY - 48
       else { return }
-      replicaDown = point
+      replicaDown = (point, event.buttonNumber)
     } else if let down = replicaDown {
       replicaDown = nil
       let fire: () -> Void = { [weak self] in
         guard let self else { return }
         self.replicaClick = nil
-        guard self.surface.isVisible, NSMouseInRect(down, self.surface.frame, false),
+        guard self.surface.isVisible, NSMouseInRect(down.point, self.surface.frame, false),
           NSMouseInRect(point, self.surface.frame, false),
           let button = self.button, let action = button.action
         else { return }
-        NSApp.sendAction(action, to: button.target, from: button)
+        if down.button == 1 { self.openReplicaMenu?() }
+        else { NSApp.sendAction(action, to: button.target, from: button) }
       }
       let work = DispatchWorkItem(block: fire)
       replicaClick = (work, fire)
@@ -136,9 +140,9 @@ final class PocketPress: NSView {
       NSApp.sendAction(action, to: button.target, from: button)
       return
     }
-    if event.buttonNumber == 0, let down = replicaDown {
+    if let down = replicaDown, down.button == event.buttonNumber {
       replicaDown = nil
-      guard inside, NSMouseInRect(down, surface.frame, false),
+      guard inside, NSMouseInRect(down.point, surface.frame, false),
         event.modifierFlags.intersection([.option, .command, .shift, .control]).isEmpty,
         let button, let action = button.action
       else { return }

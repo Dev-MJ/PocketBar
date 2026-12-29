@@ -97,6 +97,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     toggle.button?.action = #selector(click)
     toggle.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     if let button = toggle.button {
+      pocketPress.openReplicaMenu = { [weak self] in self?.handleClick(rightClick: true) }
       pocketPress.install(on: button)
       if let window = button.window {
         NotificationCenter.default.addObserver(
@@ -204,7 +205,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   @objc func displayChanged() {
     displayRefresh?.cancel()
-    notchPocket.update(nil)
+    notchPocket.update(toggle.button)
     let work = DispatchWorkItem { [weak self] in
       guard let self, let button = self.toggle.button, let anchor = button.window,
         let screen = anchor.screen else { return }
@@ -215,7 +216,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       self.pocketPress.finishReplica()
       self.resize()
       self.pocketIcon.render(on: button, leadingSpace: self.inlineWidth)
-      self.notchPocket.update(self.folded || self.scanning ? nil : button)
+      self.notchPocket.update(button)
       self.blankSpace.refreshMenu()
     }
     displayRefresh = work
@@ -232,7 +233,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   func update() {
     updateToggle()
-    notchPocket.update(folded || scanning ? nil : toggle.button)
+    notchPocket.update(toggle.button)
     blankSpace.active = folded && !revealing
     marker.button?.title = folded ? "" : "│"
     marker.button?.window?.ignoresMouseEvents = true
@@ -395,7 +396,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         } else {
           self.captureIcons(items, menu: bounds, area: area, valid: valid) { captured in
             guard stable() else { return }
-            if let rightArea, attempt < 2 {
+            if configure, let rightArea, attempt < 2 {
               self.recoverNotchIcons(
                 captured, menu: bounds, rightArea: rightArea, ticket: ticket, completion: finish)
             } else {
@@ -436,11 +437,13 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     updateInstaller.install(version, currentVersion: currentAppVersion)
   }
 
-  @objc func click() {
+  @objc func click() { handleClick(rightClick: NSApp.currentEvent?.type == .rightMouseUp) }
+
+  private func handleClick(rightClick: Bool) {
     pocketPress.cancelReplica()
     pendingPreview?.cancel()
     pendingPreview = nil
-    if NSApp.currentEvent?.type == .rightMouseUp {
+    if rightClick {
       collapseTimer?.invalidate()
       let menu = NSMenu()
       if let update = availableUpdate {

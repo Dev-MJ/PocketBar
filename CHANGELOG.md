@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Use the native menu bar transition on notched and multi-display setups so captured icons do not appear over the originals when expanding or folding.
+- Keep the pocket at its normal width while folding and follow its hidden slot as macOS moves the icons beside the notch.
+- Remove the 48-spacer limit that left icons visible on a wide external display when the notched display had room for only narrow spacers.
 - Fix a build 7 issue that left 18 icons visible on each of two external displays after folding. macOS saved the divider position at 732 pt, while its measured distance from the right edge was 580 pt. Two placement attempts landed in the same gap, so PocketBar stopped searching early and discarded all 36 spacers.
 - Try the saved position first and verify that all spacers sit together beside the divider before saving the folded state. If placement fails, show the original icons and keep the previous preference.
 - Add `--saved-position-test` to the UI suite to repeat folding with the saved positions that reproduced the issue.

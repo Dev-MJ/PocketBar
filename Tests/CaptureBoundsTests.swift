@@ -110,9 +110,13 @@ struct CaptureBoundsTests {
     let tripleSlot = triple.length + 16
     precondition(tripleSlot <= 772 - 576 - 24 && tripleSlot >= 160)
     precondition(tripleSlot * CGFloat(triple.count) >= 3008 - 576)
-    // Tight notched display: clamp slot safely without creating an unbounded number of spacers.
-    let tight = CaptureBounds.dividerPlan([(1512, 670), (3008, nil)], rightOccupied: 640)
-    precondition(tight.length == 16 && tight.count <= 48 && tight.count >= 1)
+    // 48 slots of 32pt left the original icons visible on the 3008pt display.
+    for (screen, notch, occupied): (CGFloat, CGFloat, CGFloat) in [
+      (1512, 670, 640), (1728, 772, 736)
+    ] {
+      let tight = CaptureBounds.dividerPlan([(screen, notch), (3008, nil)], rightOccupied: occupied)
+      precondition((tight.length + 16) * CGFloat(tight.count) >= 3008 - occupied)
+    }
     // When right-side items already exceed a notched screen's right area (active on wider display),
     // keep slots compact enough for the notched system area without exploding spacer count.
     let offNotch = CaptureBounds.dividerPlan(

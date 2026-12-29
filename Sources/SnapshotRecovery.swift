@@ -55,7 +55,9 @@ extension PocketBar {
     completion: @escaping ([Extra]) -> Void
   ) {
     Extra.capture(items, screen: area) { first in
-      guard valid(), first.contains(where: { $0.snapshot == nil }),
+      guard valid(), first.contains(where: {
+        $0.snapshot == nil && ($0.rect.isEmpty || CaptureBounds.capturableRect($0.rect, in: area) != nil)
+      }),
         CGPreflightScreenCaptureAccess()
       else {
         completion(first)

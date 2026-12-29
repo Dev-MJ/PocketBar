@@ -26,7 +26,7 @@ enum CaptureBounds {
     let span = screens.map { $0.notchRight ?? $0.width }.max() ?? 1440
     // Leave 64pt of shrinkage headroom in case right-side items narrow later.
     let needed = max(slot, span - max(64, occupied - 64))
-    return DividerPlan(count: max(1, min(48, Int(ceil(needed / slot)))), length: slot - 16)
+    return DividerPlan(count: Int(ceil(needed / slot)), length: slot - 16)
   }
 
   static func adjacent(_ frames: [CGRect], before toggle: CGRect) -> Bool {

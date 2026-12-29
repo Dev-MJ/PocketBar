@@ -11,7 +11,28 @@ extension PocketBar {
       else { return nil }
       return window.frame.maxX
     }.max()
-    let raw = max(64, screen.frame.maxX - (dividerEdge ?? toggleEdge))
+    var raw = max(64, screen.frame.maxX - (dividerEdge ?? toggleEdge))
+    // A hidden notch replica can be pushed left by an entire status item.
+    // Measure the same divider on a display where it is actually visible.
+    if screen.auxiliaryTopRightArea != nil, NSScreen.screens.count > 1,
+      let markerWindow = marker.button?.window, !markerWindow.occlusionState.contains(.visible),
+      let top = NSScreen.screens.first?.frame.maxY,
+      let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]]
+    {
+      for window in windows {
+        guard window[kCGWindowLayer as String] as? Int == NSWindow.Level.statusBar.rawValue,
+          let name = window[kCGWindowName as String] as? String,
+          name == Bundle.main.bundleIdentifier || name == marker.autosaveName,
+          let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+          let frame = CGRect(dictionaryRepresentation: bounds), frame.width == markerWindow.frame.width,
+          let other = NSScreen.screens.first(where: {
+            $0 != screen && $0.frame.maxY == top - frame.minY
+              && $0.frame.minX <= frame.minX && $0.frame.maxX >= frame.maxX
+          })
+        else { continue }
+        raw = min(raw, other.frame.maxX - frame.maxX)
+      }
+    }
     // Bucket upward in 32pt steps so minor display or clock jitter never rebuilds spacers.
     return ceil(raw / 32) * 32
   }
@@ -81,9 +102,9 @@ extension PocketBar {
     removeSpacer(at: spacers.count - 1)
   }
 
-  private func spawnSpacers(_ count: Int, preferred: CGFloat?) {
+  private func spawnSpacers(_ count: Int, preferred: CGFloat?, length: CGFloat = 0) {
     for _ in 0..<count {
-      let item = NSStatusBar.system.statusItem(withLength: 0)
+      let item = NSStatusBar.system.statusItem(withLength: length)
       if let preferred {
         let name = "PocketBarSpace_\(UUID().uuidString)"
         UserDefaults.standard.set(
@@ -191,8 +212,7 @@ extension PocketBar {
         self.waitForSettlement(expectedCount: plan.count, epoch: epoch, timeout: 3.5) { allOK in
           guard self.dividerEpoch == epoch else { return }
           guard allOK else {
-            self.clearSpacers()
-            onMiss(nil)
+            self.unfoldTemporarily()
             return
           }
           self.applyDividerLengths(plan)
@@ -223,6 +243,21 @@ extension PocketBar {
         search(next, attempt: attempt + 1)
       }
     }
-    probe(saved) { _ in search(initial, attempt: 0) }
+    // Register the saved group at its final size in one pass. A sequence of
+    // trial slots and length changes makes macOS slide the icons repeatedly.
+    spawnSpacers(plan.count - 1, preferred: saved, length: plan.length)
+    marker.length = plan.length
+    waitForSettlement(expectedCount: plan.count, epoch: epoch, timeout: 1.5) { settled in
+      if settled {
+        self.applyDividerLengths(plan)
+      } else {
+        self.clearSpacers()
+        self.marker.length = 12
+        self.after(0.25) {
+          guard self.dividerEpoch == epoch else { return }
+          probe(saved) { _ in search(initial, attempt: 0) }
+        }
+      }
+    }
   }
 }

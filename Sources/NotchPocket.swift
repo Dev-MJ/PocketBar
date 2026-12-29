@@ -21,6 +21,7 @@ final class NotchPocket {
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
     backing: .buffered, defer: false)
   private var timer: Timer?
+  private var settlingUntil = TimeInterval.zero
   private weak var source: NSStatusBarButton?
 
   init() {
@@ -56,17 +57,31 @@ final class NotchPocket {
       panel.orderOut(nil)
       return
     }
-    guard timer == nil else { return }
-    let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-      self?.refresh()
+    // MenuBarAgent can hide the real button several frames after resizing
+    // the divider. Follow that transition before returning to the idle cadence.
+    settlingUntil = ProcessInfo.processInfo.systemUptime + 2
+    timer?.invalidate()
+    refresh()
+    scheduleRefresh()
+  }
+
+  private func scheduleRefresh() {
+    let settling = ProcessInfo.processInfo.systemUptime < settlingUntil
+    let timer = Timer(timeInterval: settling ? 1.0 / 30 : 0.5, repeats: false) { [weak self] _ in
+      guard let self, source != nil else { return }
+      refresh()
+      scheduleRefresh()
     }
-    timer.tolerance = 0.1
+    if !settling { timer.tolerance = 0.1 }
     self.timer = timer
+    RunLoop.main.add(timer, forMode: .common)
   }
 
   private func refresh() {
     guard let source, let button = panel.contentView as? Button,
       let area = NSScreen.screens.compactMap(\.auxiliaryTopRightArea).first,
+      let window = source.window,
+      !(window.screen?.auxiliaryTopRightArea == area && window.occlusionState.contains(.visible)),
       let frame = hiddenSlot(for: source, in: area)
     else {
       if panel.isVisible { panel.orderOut(nil) }
