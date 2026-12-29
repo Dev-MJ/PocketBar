@@ -15,7 +15,14 @@ struct UpdateCheckerTests {
       """.data(using: .utf8)!
     let info = UpdateChecker.parseRelease(newerJSON, currentVersion: "0.0.2")
     precondition(info?.version == "0.0.3")
-    precondition(info?.url.absoluteString == "https://github.com/Dev-MJ/PocketBar/releases/tag/v0.0.3")
+    let archive = URL(string: "https://github.com/Dev-MJ/PocketBar/releases/download/v0.0.3/PocketBar-0.0.3-macOS-arm64.zip")!
+    precondition(info?.matches(version: "0.0.3", archive: archive) == true)
+    precondition(info?.matches(version: "0.0.4", archive: archive) == false)
+    precondition(info?.matches(version: "0.0.3", archive: nil) == false)
+    let other = URL(string: archive.absoluteString.replacingOccurrences(of: "github.com", with: "example.org"))
+    precondition(info?.matches(version: "0.0.3", archive: other) == false)
+    let invalid = Data(#"{"tag_name":"v0.0.4+other/path"}"#.utf8)
+    precondition(UpdateChecker.parseRelease(invalid, currentVersion: "0.0.2") == nil)
 
     let sameJSON = """
       {"tag_name":"v0.0.2","html_url":"https://github.com/Dev-MJ/PocketBar/releases/tag/v0.0.2","draft":false,"prerelease":false}

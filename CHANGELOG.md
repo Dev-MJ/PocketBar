@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.5
+
+- Install PocketBar from the Dev-MJ Homebrew tap on Apple Silicon Macs running macOS 26 or later.
+- Choose Update in the pocket menu to download, verify, install and relaunch using Sparkle. This first upgrade from 0.0.4 or earlier still requires a manual install or Homebrew.
+- Verify the signed update feed and archive before extraction. Keep system profiling disabled.
+
 ## 0.0.4
 
 - Size the single collapsed divider (`│`) to the widest connected display so hidden icons stay hidden across standard, notch, ultrawide, and multi-monitor menu bars without flickering or auxiliary spacers.

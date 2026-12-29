@@ -7,9 +7,20 @@
 <key>CFBundleIconFile</key><string>PocketBar.icns</string>
 <key>CFBundleName</key><string>PocketBar</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>4</string>
-<key>CFBundleShortVersionString</key><string>0.0.4</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>0.0.5</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSAccessibilityUsageDescription</key><string>PocketBar finds menu bar icons, opens their menus, and runs the commands you choose.</string>
+<key>SUFeedURL</key><string>https://github.com/Dev-MJ/PocketBar/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>sg/XzzifQ6rR5Nd+p2h+R1z3Q0PY18a8PXQdbRGf7SA=</string>
+<key>SUEnableAutomaticChecks</key><false/>
+<key>SUAutomaticallyUpdate</key><false/>
+<key>SUEnableSystemProfiling</key><false/>
+<key>SUShowReleaseNotes</key><false/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SURequireFeedBundleIdentifier</key><true/>
+<key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
+<key>SUAllowsPackageUpdates</key><false/>
 </dict></plist>

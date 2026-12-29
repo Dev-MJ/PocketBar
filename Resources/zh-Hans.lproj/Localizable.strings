@@ -54,3 +54,10 @@
 "tint.original" = "原始颜色";
 "tint.custom" = "自定义";
 "update.available" = "更新到 v%@…";
+"update.cancel" = "取消";
+"update.checking" = "正在检查 v%@…";
+"update.downloading" = "正在下载 v%@…";
+"update.installing" = "正在安装 v%@ 并重新启动…";
+"update.failed" = "更新失败";
+"update.releases" = "查看发布页面";
+"update.changed" = "发布信息已更改，请稍后重试。";

@@ -1,4 +1,4 @@
-# PocketBar 0.0.4
+# PocketBar 0.0.5
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
@@ -13,6 +13,12 @@ PocketBar groups hidden icons on macOS 26 and later. Click the pocket button to 
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Requires Apple Silicon and macOS 26 or later. The app in the GitHub Releases ZIP is signed with Developer ID and notarized by Apple. Unzip it and move `PocketBar.app` to Applications. You may need to grant permissions again when upgrading from the previous ad hoc build.
+
+To install with Homebrew, run the command below. If you installed PocketBar manually, quit it and move it out of Applications first.
+
+```sh
+brew install --cask dev-mj/tap/pocketbar
+```
 
 ## Get started
 
@@ -30,7 +36,7 @@ Requires Apple Silicon and macOS 26 or later. The app in the GitHub Releases ZIP
 - The timer pauses over the button, either bar or an open menu. A full countdown begins when you leave. In **Settings**, choose 5, 10 (default), 15, 30 or 60 seconds, or **Never**.
 - Standard menus open below the clicked icon. PocketBar forwards your selection to the original app. Custom or dynamic menus may differ. If a menu is unavailable, PocketBar invokes the original item. Apps position their own windows.
 - Option-click (⌥) or choose **Expand All** from the right-click menu to show the original icons with the same animation. You can then ⌘-drag them. This also works without Accessibility. Right-click to access settings, collapse or expand, or quit.
-- PocketBar periodically checks GitHub Releases for newer versions. When an update is available, a small yellow dot appears on the pocket icon and an **Update** item is added to the right-click menu.
+- PocketBar periodically checks GitHub Releases for newer versions. When an update is available, a small yellow dot appears on the pocket icon and an **Update** item is added to the right-click menu. Choose **Update** to download, verify, install and relaunch automatically.
 
 ## Privacy and limitations
 

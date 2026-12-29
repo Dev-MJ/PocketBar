@@ -7,6 +7,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   let pocketPress = PocketPress()
   let blankSpace = BlankSpace()
   let updateChecker = UpdateChecker()
+  @MainActor private lazy var updateInstaller = UpdateInstaller()
   var availableUpdate: UpdateInfo?
   var closingGroups = false
   var displayRefresh: DispatchWorkItem?
@@ -431,9 +432,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
-  @objc func openUpdate() {
-    guard let url = availableUpdate?.url else { return }
-    NSWorkspace.shared.open(url)
+  @MainActor @objc func openUpdate(_ sender: NSMenuItem) {
+    guard let version = sender.representedObject as? String else { return }
+    updateInstaller.install(version, currentVersion: currentAppVersion)
   }
 
   @objc func click() {
@@ -445,8 +446,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       let menu = NSMenu()
       if let update = availableUpdate {
         let item = menu.addItem(
-          withTitle: L("update.available", update.version), action: #selector(openUpdate),
+          withTitle: L("update.available", update.version), action: #selector(openUpdate(_:)),
           keyEquivalent: "")
+        item.representedObject = update.version
         item.target = self
         menu.addItem(.separator())
       }

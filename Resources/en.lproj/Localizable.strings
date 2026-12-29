@@ -54,3 +54,10 @@
 "tint.original" = "Original";
 "tint.custom" = "Custom";
 "update.available" = "Update to v%@…";
+"update.cancel" = "Cancel";
+"update.checking" = "Checking v%@…";
+"update.downloading" = "Downloading v%@…";
+"update.installing" = "Installing v%@ and restarting…";
+"update.failed" = "Update failed";
+"update.releases" = "View releases";
+"update.changed" = "The release changed. Please check again later.";

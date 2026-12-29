@@ -1,4 +1,4 @@
-# PocketBar 0.0.4
+# PocketBar 0.0.5
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
@@ -13,6 +13,12 @@ PocketBar 是一款适用于 macOS 26 及更高版本的菜单栏应用。点击
 [GitHub Releases](https://github.com/Dev-MJ/PocketBar/releases/latest) · [MIT](LICENSE) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 需要 Apple Silicon 和 macOS 26 或更高版本。GitHub Releases 中的应用已使用 Developer ID 签名并通过 Apple 公证。解压 ZIP 后，将 `PocketBar.app` 移至“应用程序”文件夹。从旧的临时签名版本升级后，可能需要重新授权。
+
+使用 Homebrew 安装时，请运行以下命令。如果已手动安装，请先退出并将应用移出“应用程序”文件夹。
+
+```sh
+brew install --cask dev-mj/tap/pocketbar
+```
 
 ## 初次设置
 
@@ -30,7 +36,7 @@ PocketBar 是一款适用于 macOS 26 及更高版本的菜单栏应用。点击
 - 指针位于按钮或任一栏上，或正在使用菜单时，不会自动收起。离开后重新开始完整倒计时。在“设置”中可以选择 5、10（默认）、15、30、60 秒或“永不”。
 - 标准菜单出现在所点图标下方，选中的命令会传给原应用。自定义或动态菜单可能与原菜单不同。无法读取菜单时会调用原始图标。普通窗口的位置由相应应用决定。
 - 按住 ⌥ 键点击，或在右键菜单中选择“全部展开”，即可用相同的动画显示原始图标。展开后可按住 ⌘ 键拖动。未授予辅助功能权限时也可全部展开。右键菜单还可打开设置、收起图标或退出应用。
-- 会定期检查 GitHub Releases 的最新版本。有可用更新时，口袋图标上会出现黄色小圆点，并在右键菜单中显示更新选项。
+- 会定期检查 GitHub Releases 的最新版本。有可用更新时，口袋图标上会出现黄色小圆点，并在右键菜单中显示更新选项。 选择更新后，应用会自动下载新版本、验证签名、安装并重新启动。
 
 ## 隐私与限制
 

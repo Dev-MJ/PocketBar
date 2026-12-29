@@ -54,3 +54,10 @@
 "tint.original" = "元の色";
 "tint.custom" = "カスタム";
 "update.available" = "v%@ にアップデート…";
+"update.cancel" = "キャンセル";
+"update.checking" = "v%@ を確認中…";
+"update.downloading" = "v%@ をダウンロード中…";
+"update.installing" = "v%@ をインストールして再起動中…";
+"update.failed" = "アップデートに失敗しました";
+"update.releases" = "リリースを見る";
+"update.changed" = "リリース情報が変更されました。後でもう一度確認してください。";

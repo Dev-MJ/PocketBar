@@ -1,6 +1,8 @@
 # PocketBar privacy
 
-The release app works locally. It has no accounts, analytics, advertising, or automatic binary downloader. To notify you of new releases, it periodically sends a read-only request to the public GitHub Releases API (`api.github.com/repos/Dev-MJ/PocketBar/releases/latest`) containing only the app version in the User-Agent header; choosing Update opens the release page in your browser.
+PocketBar has no accounts, analytics or advertising. It checks the public GitHub Releases API at launch and periodically for new versions. Choosing Update lets Sparkle fetch the signed update feed and ZIP from GitHub Releases, verify them, replace the app and relaunch it. If installation fails, you can open the release page in your browser.
+
+GitHub and its download infrastructure can receive the IP address, request time, requested URL and HTTP headers including the PocketBar version. Sparkle system profiling is disabled. The updater does not upload source code, signing keys, menu contents, screenshots or preferences.
 
 - **Accessibility** lets PocketBar locate status items, read their names and menu entries, and send the actions you choose to their apps. It also reads the foreground app’s menu bounds to avoid covering its menus. Without this permission, Option-click the pocket to expand the original icons.
 - **Screen Recording** lets PocketBar take still images of the menu bar for the icons and transitions. It limits the capture region to the status bar and keeps snapshots in memory. The app does not record audio, write snapshots to disk, or send them anywhere. If access is unavailable, app icons are used where possible.

@@ -54,3 +54,10 @@
 "tint.original" = "原始顏色";
 "tint.custom" = "自訂";
 "update.available" = "更新至 v%@…";
+"update.cancel" = "取消";
+"update.checking" = "正在檢查 v%@…";
+"update.downloading" = "正在下載 v%@…";
+"update.installing" = "正在安裝 v%@ 並重新啟動…";
+"update.failed" = "更新失敗";
+"update.releases" = "檢視發行頁面";
+"update.changed" = "發行資訊已變更，請稍後再試。";

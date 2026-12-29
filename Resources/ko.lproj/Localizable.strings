@@ -54,3 +54,10 @@
 "tint.original" = "원본 색상";
 "tint.custom" = "직접 선택";
 "update.available" = "업데이트하기 (v%@)…";
+"update.cancel" = "취소";
+"update.checking" = "v%@ 확인 중…";
+"update.downloading" = "v%@ 다운로드 중…";
+"update.installing" = "v%@ 설치 후 재시작 중…";
+"update.failed" = "업데이트 실패";
+"update.releases" = "릴리스 보기";
+"update.changed" = "배포 정보가 변경되었습니다. 잠시 후 다시 확인해 주세요.";

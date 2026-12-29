@@ -2,7 +2,12 @@ import Foundation
 
 struct UpdateInfo: Equatable {
   let version: String
-  let url: URL
+
+  func matches(version candidate: String, archive: URL?) -> Bool {
+    guard version == candidate, let archive else { return false }
+    let base = "https://github.com/Dev-MJ/PocketBar/releases/download"
+    return archive.absoluteString == "\(base)/v\(version)/PocketBar-\(version)-macOS-arm64.zip"
+  }
 }
 
 final class UpdateChecker {
@@ -51,7 +56,6 @@ final class UpdateChecker {
   static func parseRelease(_ data: Data, currentVersion: String) -> UpdateInfo? {
     struct ReleasePayload: Decodable {
       let tag_name: String
-      let html_url: String?
       let draft: Bool?
       let prerelease: Bool?
     }
@@ -60,8 +64,10 @@ final class UpdateChecker {
       isNewer(remote: payload.tag_name, than: currentVersion)
     else { return nil }
     let version = normalizedVersion(payload.tag_name)
-    let url = payload.html_url.flatMap(URL.init(string:)) ?? fallbackURL
-    return UpdateInfo(version: version, url: url)
+    guard version.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) != nil else {
+      return nil
+    }
+    return UpdateInfo(version: version)
   }
 
   func start(currentVersion: String, onUpdate: @escaping (UpdateInfo?) -> Void) {
