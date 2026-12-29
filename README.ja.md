@@ -17,6 +17,7 @@ Apple Silicon と macOS 26 以降が必要です。GitHub Releases の ZIP に�
 Homebrew でインストールするには次のコマンドを実行します。手動でインストールした場合は、先に終了して「アプリケーション」から別の場所へ移動してください。
 
 ```sh
+brew trust --cask dev-mj/tap/pocketbar
 brew install --cask dev-mj/tap/pocketbar
 ```
 
