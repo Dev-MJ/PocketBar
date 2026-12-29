@@ -49,11 +49,11 @@ extension PocketBar {
     // Keep the existing status items between the active spacer and the pocket clear
     // of the active application's menus and the camera housing as they shift.
     let divider = dividerWindows.filter {
-      $0.occlusionState.contains(.visible) && $0.frame.width > 50
+      $0.occlusionState.contains(.visible) && $0.frame.width > 30
         && $0.frame.maxY == screen.frame.maxY && $0.frame.maxX <= right + 1
     }.max { $0.frame.maxX < $1.frame.maxX }
     let spacerEdge = divider.flatMap {
-      $0.isVisible && $0.frame.width > 50 && $0.frame.maxY == screen.frame.maxY
+      $0.isVisible && $0.frame.width > 30 && $0.frame.maxY == screen.frame.maxY
         && $0.frame.maxX > screen.frame.minX && $0.frame.maxX <= screen.frame.maxX
         ? $0.frame.maxX : nil
     }

@@ -6,13 +6,27 @@ enum CaptureBounds {
     let length: CGFloat
   }
 
-  static func dividerPlan(_ screens: [(width: CGFloat, notchRight: CGFloat?)]) -> DividerPlan {
-    // Allow for the system's 16pt padding and leave 24pt below the half-width limit.
-    let caps = screens.map { min($0.width / 2, $0.notchRight ?? $0.width) }
-    let slot = max(32, floor(caps.min() ?? 720) - 24)
+  static func dividerPlan(
+    _ screens: [(width: CGFloat, notchRight: CGFloat?)],
+    rightOccupied: CGFloat = 64
+  ) -> DividerPlan {
+    // MenuBarAgent mirrors every status item on every display. Keep each slot
+    // inside the narrowest screen's remaining room to the left of right-side
+    // items (and below the half-width limit) so the pocket and clock stay visible.
+    let occupied = max(64, rightOccupied)
+    let caps = screens.map { screen -> CGFloat in
+      let half = screen.width / 2
+      guard let notch = screen.notchRight else { return min(half, max(32, screen.width - occupied)) }
+      // If right-side items already extend past the notch (active on a wider display),
+      // keep each slot compact enough to leave the notched display's system area clear.
+      let room = occupied < notch ? notch - occupied : max(180, notch - 540)
+      return min(half, room)
+    }
+    let slot = max(32, floor((caps.min() ?? 720) - 24))
     let span = screens.map { $0.notchRight ?? $0.width }.max() ?? 1440
-    // The pocket and system items occupy at least 64pt on the right.
-    return DividerPlan(count: max(1, Int(ceil((span - 64) / slot))), length: slot - 16)
+    // Leave 64pt of shrinkage headroom in case right-side items narrow later.
+    let needed = max(slot, span - max(64, occupied - 64))
+    return DividerPlan(count: max(1, min(48, Int(ceil(needed / slot)))), length: slot - 16)
   }
 
   static func adjacent(_ frames: [CGRect], before toggle: CGRect) -> Bool {

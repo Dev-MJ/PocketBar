@@ -8,8 +8,20 @@ extension PocketBar {
       await wait(700)
       folded = true
       update()
-      await wait(650)
-      guard marker.length == dividerPlan.length, spacers.count + 1 == dividerPlan.count else { exit(72) }
+      @MainActor func settled() -> Bool {
+        guard let button = toggle.button?.window, button.occlusionState.contains(.visible),
+          dividerWindows.count == dividerPlan.count, marker.length == dividerPlan.length
+        else { return false }
+        return CaptureBounds.adjacent(dividerWindows.map(\.frame), before: button.frame)
+      }
+      for _ in 0..<90 {
+        if settled() { break }
+        await wait(50)
+      }
+      guard settled() else {
+        NSLog("Incomplete divider: expected \(dividerPlan), got \(dividerWindows.map(\.frame))")
+        exit(72)
+      }
       let widths: [CGFloat] = [20, 27.4, 69.6, 122, 20, 32.3, 44, 52, 20, 20]
       extras = (0..<22).map { i in
         let size = NSSize(width: widths[i % widths.count], height: 22)

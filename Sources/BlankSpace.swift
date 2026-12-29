@@ -5,7 +5,7 @@ import Cocoa
 final class BlankSpace: NSObject {
   private var slots = [NSWindow]()
   private var activeSlot: NSWindow? {
-    let wide = slots.filter { $0.frame.width > 50 && $0.frame.height <= 48 }
+    let wide = slots.filter { $0.frame.width > 30 && $0.frame.height <= 48 }
     return wide.filter { $0.occlusionState.contains(.visible) }.max { $0.frame.maxX < $1.frame.maxX }
   }
   private func display(for slot: NSWindow) -> NSScreen? {
@@ -102,7 +102,7 @@ final class BlankSpace: NSObject {
   }
 
   @objc private func sync() {
-    guard active, let slot = activeSlot, let screen = display(for: slot), slot.frame.width > 50,
+    guard active, let slot = activeSlot, let screen = display(for: slot), slot.frame.width > 30,
       slot.frame.height <= 48, slot.frame.maxY == screen.frame.maxY
     else {
       panel.orderOut(nil)
@@ -115,7 +115,7 @@ final class BlankSpace: NSObject {
     }
     var covered = slot.frame
     for other in slots.sorted(by: { $0.frame.maxX > $1.frame.maxX })
-    where other.occlusionState.contains(.visible) && other.frame.width > 50
+    where other.occlusionState.contains(.visible) && other.frame.width > 30
       && other.frame.maxY == covered.maxY && abs(other.frame.maxX - covered.minX) <= 1 {
       covered = covered.union(other.frame)
     }

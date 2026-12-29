@@ -44,28 +44,69 @@ extension PocketBar {
 
   // Simulate a login item arriving after the divider has been created.
   func testLogin() {
-    after(0.6) {
-      guard self.sample?.button?.window?.occlusionState.contains(.visible) == true else { exit(71) }
+    let pocketKey = "PocketBarTestPocket_\(getpid())"
+    let boundaryKey = "PocketBarTestBoundary_\(getpid())"
+    let sampleKey = "PocketBarTestSample_\(getpid())"
+    UserDefaults.standard.set(420.0, forKey: "NSStatusItem Preferred Position \(pocketKey)")
+    UserDefaults.standard.set(460.0, forKey: "NSStatusItem Preferred Position \(boundaryKey)")
+    UserDefaults.standard.set(500.0, forKey: "NSStatusItem Preferred Position \(sampleKey)")
+    toggle.autosaveName = pocketKey
+    marker.autosaveName = boundaryKey
+    sample?.autosaveName = sampleKey
+    func cleanup() {
+      for key in [pocketKey, boundaryKey, sampleKey] {
+        UserDefaults.standard.removeObject(forKey: "NSStatusItem Preferred Position \(key)")
+      }
+    }
+    func waitUntil(_ timeout: TimeInterval, _ ready: @escaping () -> Bool, _ done: @escaping (Bool) -> Void) {
+      let start = ProcessInfo.processInfo.systemUptime
+      func poll() {
+        if ready() { done(true); return }
+        if ProcessInfo.processInfo.systemUptime - start >= timeout { done(false); return }
+        self.after(0.1) { poll() }
+      }
+      self.after(0.1) { poll() }
+    }
+    func dividerSettled() -> Bool {
+      let hidden = sample?.button?.window?.occlusionState.contains(.visible) == false
+      let visible = toggle.button?.window?.occlusionState.contains(.visible) == true
+      return folded && hidden && visible && spacers.count + 1 == dividerPlan.count
+        && marker.length == dividerPlan.length
+    }
+    waitUntil(2.5, {
+      self.sample?.button?.window?.occlusionState.contains(.visible) == true
+        && self.marker.button?.window?.frame.isEmpty == false
+    }) { ready in
+      guard ready else {
+        cleanup()
+        exit(71)
+      }
       self.fold()
       if CommandLine.arguments.contains("--hotplug-test") {
-        self.after(2) { self.checkDivider() }
-        self.after(7) { self.checkDivider() }
-        self.after(13) {
-          self.checkDivider()
+        self.after(4) { self.checkDivider(cleanup: cleanup) }
+        self.after(9) { self.checkDivider(cleanup: cleanup) }
+        self.after(15) {
+          self.checkDivider(cleanup: cleanup)
+          cleanup()
           NSApp.terminate(nil)
         }
         return
       }
-      self.after(3) {
-        self.checkDivider()
+      waitUntil(5.0, dividerSettled) { _ in
+        self.checkDivider(cleanup: cleanup)
         self.expand()
-        self.after(0.8) {
-          guard self.spacers.isEmpty, self.marker.length == 12,
-            self.sample?.button?.window?.occlusionState.contains(.visible) == true
-          else { exit(73) }
+        waitUntil(3.0, {
+          self.spacers.isEmpty && self.marker.length == 12
+            && self.sample?.button?.window?.occlusionState.contains(.visible) == true
+        }) { expanded in
+          guard expanded else {
+            cleanup()
+            exit(73)
+          }
           self.fold()
-          self.after(3) {
-            self.checkDivider()
+          waitUntil(5.0, dividerSettled) { _ in
+            self.checkDivider(cleanup: cleanup)
+            cleanup()
             NSLog("Login folded=1 hidden=1")
             NSApp.terminate(nil)
           }
@@ -74,13 +115,17 @@ extension PocketBar {
     }
   }
 
-  private func checkDivider() {
+  private func checkDivider(cleanup: () -> Void) {
     let hidden = sample?.button?.window?.occlusionState.contains(.visible) == false
     let visible = toggle.button?.window?.occlusionState.contains(.visible) == true
     print("displays", NSScreen.screens.map { $0.frame.width }, "folded", folded, "hidden", hidden,
       "pocket", visible, "frames", dividerWindows.map { $0.frame })
     guard folded, hidden, visible, spacers.count + 1 == dividerPlan.count,
-      marker.length == dividerPlan.length else { exit(72) }
+      marker.length == dividerPlan.length
+    else {
+      cleanup()
+      exit(72)
+    }
   }
 
   func check() {

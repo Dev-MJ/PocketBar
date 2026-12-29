@@ -85,10 +85,24 @@ struct CaptureBoundsTests {
       precondition(plan == CaptureBounds.dividerPlan(Array(widths.reversed())))
       let slot = plan.length + 16
       for (width, notch) in widths {
-        precondition(slot < width / 2 && slot < (notch ?? width))
+        precondition(slot < width / 2 && slot < (notch ?? width) - 64)
         precondition(slot * CGFloat(plan.count) >= (notch ?? width) - 64)
       }
     }
+    // Real 3-display layout: notched 16" MBP + 6K + QHD with ~576pt occupied on the right.
+    let triple = CaptureBounds.dividerPlan(
+      [(1728, 772), (3008, nil), (2560, nil)], rightOccupied: 576)
+    let tripleSlot = triple.length + 16
+    precondition(tripleSlot <= 772 - 576 - 24 && tripleSlot >= 160)
+    precondition(tripleSlot * CGFloat(triple.count) >= 3008 - 576)
+    // Tight notched display: clamp slot safely without creating an unbounded number of spacers.
+    let tight = CaptureBounds.dividerPlan([(1512, 670), (3008, nil)], rightOccupied: 640)
+    precondition(tight.length == 16 && tight.count <= 48 && tight.count >= 1)
+    // When right-side items already exceed a notched screen's right area (active on wider display),
+    // keep slots compact enough for the notched system area without exploding spacer count.
+    let offNotch = CaptureBounds.dividerPlan(
+      [(1728, 772), (3008, nil), (2560, nil)], rightOccupied: 1504)
+    precondition(offNotch.length + 16 <= 232 && offNotch.count <= 12)
     let divider = CGRect(x: -280, y: 970, width: 28, height: 30)
     let helper = CGRect(x: -252, y: 970, width: 16, height: 30)
     precondition(CaptureBounds.adjacent([helper, divider], before: slot))

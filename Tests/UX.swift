@@ -16,7 +16,11 @@ extension PocketBar {
       func wait(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
       @MainActor func waitForFold() async {
         for _ in 0..<120 {
-          if folded && !scanning { return }
+          if folded && !scanning && marker.length == dividerPlan.length
+            && dividerWindows.count == dividerPlan.count
+          {
+            return
+          }
           await wait(100)
         }
         NSLog("Fold did not settle: folded=%d scanning=%d", folded, scanning)
@@ -27,7 +31,13 @@ extension PocketBar {
       guard folded, let frame = toggle.button?.window?.frame, let primary = NSScreen.screens.first
       else { exit(20) }
       let point = CGPoint(x: frame.midX, y: primary.frame.maxY - frame.midY)
-      guard let empty = marker.button?.window?.frame else { exit(43) }
+      @MainActor func rightmostDivider() -> CGRect? {
+        dividerWindows.filter {
+          !$0.frame.isEmpty && $0.frame.width > 30 && abs($0.frame.maxY - frame.maxY) <= 2
+            && $0.frame.maxX <= frame.minX + 1
+        }.max { $0.frame.maxX < $1.frame.maxX }?.frame
+      }
+      guard let empty = rightmostDivider() else { exit(43) }
       let blankOffset = min(-145, floor(empty.maxX - point.x - 16))
       let dir = Bundle.main.bundleURL.deletingLastPathComponent()
       @MainActor func shot(_ name: String, _ full: Bool = false) async {
@@ -84,7 +94,7 @@ extension PocketBar {
           exit(21)
         }
         if offset != 0 {
-          guard let empty = marker.button?.window?.frame, let screen = current.screen,
+          guard let empty = rightmostDivider(), let screen = current.screen,
             point.x + offset >= blankSpace.leftBoundary(on: screen),
             empty.contains(NSPoint(x: point.x + offset, y: frame.midY))
           else {
@@ -123,8 +133,8 @@ extension PocketBar {
       await wait(250)
       await shot("both", true)
       guard panel.isShown, let bar = inlineBar,
-        bar.frame.maxX == frame.minX, let left = marker.button?.window?.frame.maxX,
-        left <= bar.frame.minX
+        bar.frame.maxX == frame.minX, let left = rightmostDivider()?.maxX,
+        inlineWidth > 0 ? left <= bar.frame.minX : left >= bar.frame.maxX - 1
       else { exit(44) }
       await click(heldShot: "openHeld")
       checkPress("both", "openHeld", x: 155)
@@ -166,7 +176,7 @@ extension PocketBar {
       await click()
       await wait(250)
       if presenting && !hits.isEmpty && (inlineBar?.frame.width ?? 0) < 115 {
-        guard let empty = marker.button?.window?.frame else { exit(43) }
+        guard let empty = rightmostDivider() else { exit(43) }
         await click(offset: min(blankOffset, floor(empty.maxX - point.x - 16)), heldShot: "outsideHeld")
         await wait(200)
         await shot("outside", true)
