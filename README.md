@@ -1,8 +1,26 @@
-# PocketBar
+<p align="center">
+  <img src="docs/images/AppIcon.png" alt="PocketBar 앱 아이콘" width="128" height="128" />
+</p>
 
-[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
+<h1 align="center">PocketBar</h1>
 
-메뉴 막대 아이콘을 주머니에 숨기고, 필요할 때 한 번의 클릭으로 꺼내세요.
+<p align="center">
+  메뉴 막대 아이콘을 주머니에 숨기고, 필요할 때 한 번의 클릭으로 꺼내세요.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Dev-MJ/PocketBar/releases"><img src="https://img.shields.io/github/v/release/Dev-MJ/PocketBar?include_prereleases&amp;style=flat-square&amp;color=6173F2" alt="GitHub Release" /></a>
+  <a href="https://github.com/Dev-MJ/PocketBar/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Dev-MJ/PocketBar/ci.yml?style=flat-square&amp;label=CI" alt="Build and test" /></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-111318?style=flat-square&amp;logo=apple" alt="macOS 26+" />
+  <img src="https://img.shields.io/badge/Swift-5-F05138?style=flat-square&amp;logo=swift&amp;logoColor=white" alt="Swift 5" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-29B882?style=flat-square" alt="License: MIT" /></a>
+</p>
+
+<p align="center">
+  <a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a>
+</p>
+
+---
 
 | 접힘 | 펼침 |
 | :---: | :---: |
