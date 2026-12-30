@@ -7,6 +7,7 @@ final class BlankSpace: NSObject {
   private var activeSlot: NSWindow? {
     let wide = slots.filter { $0.frame.width > 30 && $0.frame.height <= 48 }
     return wide.filter { $0.occlusionState.contains(.visible) }.max { $0.frame.maxX < $1.frame.maxX }
+      ?? wide.max { $0.frame.maxX < $1.frame.maxX }
   }
   private func display(for slot: NSWindow) -> NSScreen? {
     let anchor = CGPoint(x: slot.frame.maxX - 1, y: slot.frame.midY)
@@ -102,7 +103,8 @@ final class BlankSpace: NSObject {
   }
 
   @objc private func sync() {
-    guard active, let slot = activeSlot, let screen = display(for: slot), slot.frame.width > 30,
+    guard active, let slot = activeSlot, slot.occlusionState.contains(.visible),
+      let screen = display(for: slot), slot.frame.width > 30,
       slot.frame.height <= 48, slot.frame.maxY == screen.frame.maxY
     else {
       panel.orderOut(nil)

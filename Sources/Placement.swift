@@ -22,7 +22,7 @@ extension PocketBar {
       let screen = slot.screen, slot.frame.maxY == screen.frame.maxY,
       screen.frame.contains(slot.frame)
     else { return }
-    let edge = slot.frame.minX + inlineWidth
+    let edge = slot.frame.minX + inlineWidth - inlineOffset
     bar.setFrameOrigin(NSPoint(x: edge - bar.frame.width, y: slot.frame.minY))
   }
 
@@ -48,13 +48,14 @@ extension PocketBar {
     let leftBoundary = blankSpace.leftBoundary(on: screen)
     // Keep the existing status items between the active spacer and the pocket clear
     // of the active application's menus and the camera housing as they shift.
+    // An off-screen single divider (length 10000) still tracks its right edge at
+    // `maxX` next to the pocket even though `occlusionState` is not `.visible`.
     let divider = dividerWindows.filter {
-      $0.occlusionState.contains(.visible) && $0.frame.width > 30
-        && $0.frame.maxY == screen.frame.maxY && $0.frame.maxX <= right + 1
+      !$0.frame.isEmpty && $0.frame.width > 30
+        && abs($0.frame.maxY - screen.frame.maxY) <= 2 && $0.frame.maxX <= right + 1
     }.max { $0.frame.maxX < $1.frame.maxX }
     let spacerEdge = divider.flatMap {
-      $0.isVisible && $0.frame.width > 30 && $0.frame.maxY == screen.frame.maxY
-        && $0.frame.maxX > screen.frame.minX && $0.frame.maxX <= screen.frame.maxX
+      $0.frame.maxX > screen.frame.minX && $0.frame.maxX <= screen.frame.maxX
         ? $0.frame.maxX : nil
     }
     let layout = CaptureBounds.inlineBudget(
@@ -64,7 +65,7 @@ extension PocketBar {
     // for the pocket on the narrowest notched menu bar as well.
     let available = NSScreen.screens.compactMap { $0.auxiliaryTopRightArea?.width }.min()
     let budget = CaptureBounds.effectiveInlineBudget(
-      layout: layout,
+      layout: (layout.budget, layout.reserveSpace),
       onNotchedScreen: screen.auxiliaryTopRightArea != nil,
       narrowestNotchRightWidth: available,
       rightOffsetFromScreenEnd: screen.frame.maxX - right)
@@ -79,8 +80,10 @@ extension PocketBar {
       if layout.reserveSpace {
         reserveInlineSpace(width)
       }
+      inlineOffset = max(0, right - layout.anchorRight)
       let frame = CGRect(
-        x: right - width, y: anchor.frame.minY, width: width, height: anchor.frame.height)
+        x: layout.anchorRight - width, y: anchor.frame.minY, width: width,
+        height: anchor.frame.height)
       let bar = MenuStripPanel(
         contentRect: frame, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered,
         defer: false)
@@ -184,9 +187,66 @@ extension PocketBar {
 
   private func pointerOverGroups(at point: CGPoint = NSEvent.mouseLocation) -> Bool {
     let popover = panel.isShown ? panel.contentViewController?.view.window : nil
-    return [pocketPress.window, toggle.button?.window, inlineBar, popover].contains { window in
+    if [pocketPress.window, toggle.button?.window, inlineBar, popover].contains(where: { window in
       guard let window, window.isVisible else { return false }
       return NSMouseInRect(point, window.frame, false)
+    }) {
+      return true
+    }
+    // Keep the group alive while moving the cursor across always-visible icons
+    // positioned between the inline bar (left of the divider) and the pocket.
+    if let bar = inlineBar, bar.isVisible, let slot = toggle.button?.window, slot.isVisible,
+      bar.frame.maxX < slot.frame.minX
+    {
+      let bridge = CGRect(
+        x: bar.frame.maxX, y: bar.frame.minY,
+        width: slot.frame.minX - bar.frame.maxX, height: bar.frame.height)
+      if NSMouseInRect(point, bridge, false) { return true }
+    }
+    return false
+  }
+
+  func cancelAutoFoldTimer() {
+    autoFoldActive = false
+    autoFoldTimer?.invalidate()
+    autoFoldTimer = nil
+  }
+
+  func restartAutoFoldTimer() {
+    autoFoldTimer?.invalidate()
+    autoFoldTimer = nil
+    guard autoFoldActive, !folded, collapseSeconds > 0, !testing else { return }
+    var outsideSince: TimeInterval?
+    autoFoldTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) {
+      [weak self] timer in
+      guard let self, self.autoFoldActive, !self.folded, self.collapseSeconds > 0 else {
+        timer.invalidate()
+        return
+      }
+      let busy =
+        self.scanning || self.trackingMenu || self.preferences.isVisible || self.panel.isShown
+        || NSEvent.pressedMouseButtons != 0 || NSEvent.modifierFlags.contains(.command)
+        || self.pointerInMenuBar()
+      if busy {
+        outsideSince = nil
+        return
+      }
+      let now = ProcessInfo.processInfo.systemUptime
+      guard let start = outsideSince else {
+        outsideSince = now
+        return
+      }
+      if now - start >= Double(self.collapseSeconds) {
+        self.cancelAutoFoldTimer()
+        self.fold()
+      }
+    }
+  }
+
+  private func pointerInMenuBar(at point: CGPoint = NSEvent.mouseLocation) -> Bool {
+    NSScreen.screens.contains { screen in
+      point.x >= screen.frame.minX && point.x <= screen.frame.maxX
+        && point.y >= screen.frame.maxY - 48 && point.y <= screen.frame.maxY
     }
   }
 
@@ -195,6 +255,7 @@ extension PocketBar {
     collapseSeconds = value
     UserDefaults.standard.set(value, forKey: "collapseSeconds")
     restartCollapseTimer()
+    restartAutoFoldTimer()
   }
 
   @objc func changeTintMode(_ sender: NSPopUpButton) {
@@ -243,6 +304,7 @@ extension PocketBar {
     hits.removeAll()
     inlineBar?.orderOut(nil)
     inlineBar = nil
+    inlineOffset = 0
     reserveInlineSpace(0)
     if panel.isShown { panel.close() }
     transition.reset()
@@ -262,6 +324,9 @@ extension PocketBar {
 
   @objc func settings() {
     pocketPress.cancelReplica()
+    if folded && !extras.isEmpty {
+      knownNotchHiddenKeys = Set(extras.map(\.key))
+    }
     if !preferences.isVisible { returnToFolded = folded }
     unfoldTemporarily()
     let ticket = generation
@@ -428,7 +493,17 @@ extension PocketBar {
     if refresh {
       w.setFrameTopLeftPoint(NSPoint(x: w.frame.minX, y: oldTop))
     } else {
-      if !w.isVisible { w.center() }
+      if !w.isVisible {
+        if let screen = toggle.button?.window?.screen ?? NSScreen.main {
+          let area = screen.visibleFrame
+          w.setFrameOrigin(
+            NSPoint(
+              x: round(area.midX - w.frame.width / 2),
+              y: round(area.midY - w.frame.height / 2)))
+        } else {
+          w.center()
+        }
+      }
       NSApp.activate(ignoringOtherApps: true)
       w.makeKeyAndOrderFront(nil)
       watchSettings()

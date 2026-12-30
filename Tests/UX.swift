@@ -16,8 +16,9 @@ extension PocketBar {
       func wait(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
       @MainActor func waitForFold() async {
         for _ in 0..<120 {
-          if folded && !scanning && marker.length == dividerPlan.length
-            && dividerWindows.count == dividerPlan.count
+          let plan = targetPlan ?? dividerPlan
+          if folded && !scanning && !placingSpacers && marker.length == plan.length
+            && dividerWindows.count == plan.count
           {
             return
           }
@@ -94,9 +95,13 @@ extension PocketBar {
           exit(21)
         }
         if offset != 0 {
-          guard let empty = rightmostDivider(), let screen = current.screen,
+          let probePoint = NSPoint(x: point.x + offset, y: frame.midY)
+          guard let screen = current.screen,
             point.x + offset >= blankSpace.leftBoundary(on: screen),
-            empty.contains(NSPoint(x: point.x + offset, y: frame.midY))
+            dividerWindows.contains(where: {
+              !$0.frame.isEmpty && $0.frame.width > 30 && abs($0.frame.maxY - frame.maxY) <= 2
+                && $0.frame.contains(probePoint)
+            })
           else {
             NSLog("No blank spacer at the test point")
             exit(43)
@@ -133,7 +138,8 @@ extension PocketBar {
       await wait(250)
       await shot("both", true)
       guard panel.isShown, let bar = inlineBar,
-        bar.frame.maxX == frame.minX, let left = rightmostDivider()?.maxX,
+        let left = rightmostDivider()?.maxX,
+        bar.frame.maxX == (inlineWidth > 0 ? frame.minX : min(frame.minX, left)),
         inlineWidth > 0 ? left <= bar.frame.minX : left >= bar.frame.maxX - 1
       else { exit(44) }
       await click(heldShot: "openHeld")

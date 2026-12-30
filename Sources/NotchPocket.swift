@@ -28,12 +28,16 @@ final class NotchPocket {
     panel.title = "PocketBar"
     panel.isOpaque = false
     panel.hasShadow = false
-    panel.backgroundColor = .clear
+    // A completely clear borderless panel is click-through on alpha == 0 pixels,
+    // so clicks on the hollow interior or padding around the pocket glyph fall
+    // through to the menu bar underneath. Keep a barely non-zero alpha hit area.
+    panel.backgroundColor = NSColor.black.withAlphaComponent(0.001)
     panel.animationBehavior = .none
     panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 4)
     panel.collectionBehavior = [.canJoinAllSpaces, .transient, .fullScreenAuxiliary, .ignoresCycle]
     let button = Button()
     button.isBordered = false
+    (button.cell as? NSButtonCell)?.highlightsBy = []
     button.imagePosition = .imageOnly
     button.setAccessibilityLabel("PocketBar")
     button.canActivate = { [weak self] in
@@ -79,10 +83,11 @@ final class NotchPocket {
 
   private func refresh() {
     guard let source, let button = panel.contentView as? Button,
-      let area = NSScreen.screens.compactMap(\.auxiliaryTopRightArea).first,
+      let screen = NSScreen.screens.first(where: { $0.auxiliaryTopRightArea != nil }),
+      let area = screen.auxiliaryTopRightArea,
       let window = source.window,
       !(window.screen?.auxiliaryTopRightArea == area && window.occlusionState.contains(.visible)),
-      let frame = hiddenSlot(for: source, in: area)
+      let frame = hiddenSlot(for: source, in: area, screenMinX: screen.frame.minX)
     else {
       if panel.isVisible { panel.orderOut(nil) }
       return
@@ -95,7 +100,9 @@ final class NotchPocket {
     if !panel.isVisible { panel.orderFrontRegardless() }
   }
 
-  private func hiddenSlot(for source: NSStatusBarButton, in area: CGRect) -> CGRect? {
+  private func hiddenSlot(
+    for source: NSStatusBarButton, in area: CGRect, screenMinX: CGFloat
+  ) -> CGRect? {
     guard let top = NSScreen.screens.first?.frame.maxY, let width = source.window?.frame.width,
       let windows = CGWindowListCopyWindowInfo(.optionAll, 0) as? [[String: Any]]
     else { return nil }
@@ -106,9 +113,11 @@ final class NotchPocket {
       else { return nil }
       frame.origin.y = top - frame.maxY
       let name = window[kCGWindowName as String] as? String
-      let pocket = frame.width == width && (name == "Pocket" || name == Bundle.main.bundleIdentifier)
+      let pocket =
+        name == "Pocket"
+        || (name == Bundle.main.bundleIdentifier && abs(frame.width - width) <= 1)
       return (frame, pocket, window[kCGWindowIsOnscreen as String] as? Bool == true)
     }
-    return CaptureBounds.hiddenPocket(in: area, items: items)
+    return CaptureBounds.hiddenPocket(in: area, items: items, screenMinX: screenMinX)
   }
 }

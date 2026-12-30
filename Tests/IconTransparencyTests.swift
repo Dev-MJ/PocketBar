@@ -92,7 +92,12 @@ struct IconTransparencyTests {
       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     dark.setFillColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1)
     dark.fill(CGRect(x: 8, y: 8, width: 16, height: 16))
+    precondition(IconTransparency.hasVisibleInk(dark.makeImage()!))
     precondition(IconTransparency.isMonochrome(dark.makeImage()!))
+    let blank = CGContext(
+      data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128, space: space,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    precondition(!IconTransparency.hasVisibleInk(blank.makeImage()!))
     print("Icon transparency and edge colors verified")
   }
 }

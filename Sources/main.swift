@@ -13,6 +13,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var closingGroups = false
   var displayRefresh: DispatchWorkItem?
   private var pendingPreview: DispatchWorkItem?
+  var pendingPreviewTicket: Int?
+  private var pendingFold: DispatchWorkItem?
   weak var loginCheckbox: NSButton?
   weak var loginSettings: NSButton?
   var accessTimer: Timer?
@@ -26,6 +28,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var trackingMenu = false
   var clickMonitors = [Any]()
   var collapseTimer: Timer?
+  var autoFoldTimer: Timer?
+  var autoFoldActive = false
   var collapseSeconds = UserDefaults.standard.object(forKey: "collapseSeconds") as? Int ?? 10
   var iconTintMode = IconTint.loadMode()
   var iconTintColor = IconTint.loadColor()
@@ -43,9 +47,11 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   static let toggleWidth: CGFloat = 19
   let toggle = NSStatusBar.system.statusItem(withLength: PocketBar.toggleWidth)
   var inlineWidth: CGFloat = 0
+  var inlineOffset: CGFloat = 0
   let marker = NSStatusBar.system.statusItem(withLength: 12)
   let panel = NSPopover()
   var extras = [Extra]()
+  var knownNotchHiddenKeys = Set<String>()
   var snapshotCache = SnapshotCache()
   var compactingSlots = false
   var revealing = false
@@ -66,6 +72,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var spacers = [NSStatusItem]()
   var dividerEpoch = 0
   var targetPlan: CaptureBounds.DividerPlan?
+  var placingSpacers = false
+  var expandSettleUntil: TimeInterval = 0
 
   func configureDivider(_ item: NSStatusItem) {
     item.button?.isEnabled = false
@@ -97,7 +105,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     toggle.button?.action = #selector(click)
     toggle.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     if let button = toggle.button {
-      pocketPress.openReplicaMenu = { [weak self] in self?.handleClick(rightClick: true) }
+      pocketPress.openReplicaAction = { [weak self] rightClick, optionClick in
+        self?.handleClick(rightClick: rightClick, optionClick: optionClick)
+      }
       pocketPress.install(on: button)
       if let window = button.window {
         NotificationCenter.default.addObserver(
@@ -255,11 +265,19 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   @objc func expand() {
     unfoldTemporarily()
     saveFoldedState()
+    if !testing {
+      autoFoldActive = true
+      restartAutoFoldTimer()
+    }
   }
 
   func unfoldTemporarily() {
+    cancelAutoFoldTimer()
     pendingPreview?.cancel()
     pendingPreview = nil
+    pendingPreviewTicket = nil
+    pendingFold?.cancel()
+    pendingFold = nil
     restoreCaptureSlots()
     let shouldReveal = folded && !revealing && !testing
     dismissGroups(animated: false)
@@ -277,6 +295,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   func fold(configure: Bool = false, preview: Bool = false, attempt: Int = 0) {
     guard !scanning, !folded else { return }
+    cancelAutoFoldTimer()
     // If the expand reveal overlay is still covering the menu bar, clear it and
     // let MenuBarAgent finish returning icons from off-screen before capturing.
     if !testing && reveal.visibleFrame != nil {
@@ -288,6 +307,26 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       }
       return
     }
+    // Wait for a recent expand teardown to finish clearing spacers and sliding
+    // the original icons back on screen before scanning or capturing them.
+    if !testing {
+      let remaining = expandSettleUntil - ProcessInfo.processInfo.systemUptime
+      if remaining > 0 || hasLiveSpacerWindows() {
+        let delay = max(0.12, min(0.5, remaining > 0 ? remaining : 0.15))
+        let ticket = generation
+        pendingFold?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+          guard let self, self.generation == ticket else { return }
+          self.pendingFold = nil
+          self.fold(configure: configure, preview: preview, attempt: attempt)
+        }
+        pendingFold = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        return
+      }
+    }
+    pendingFold?.cancel()
+    pendingFold = nil
     func retry() {
       let ticket = generation
       after(min(2, 0.35 * Double(attempt + 1))) {
@@ -326,6 +365,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let isCheck = testing
     let canRead = isCheck || AXIsProcessTrusted()
     let canCapture = CGPreflightScreenCaptureAccess()
+    let screensInfo = NSScreen.screens.map { (frame: $0.frame, notched: $0.auxiliaryTopRightArea != nil) }
+    let primaryTop = primary.frame.maxY
+    let knownKeys = knownNotchHiddenKeys
     let apps =
       testing
       ? [NSRunningApplication.current]
@@ -333,8 +375,38 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         $0.processIdentifier != getpid() && $0.processIdentifier > 0
       }
     DispatchQueue.global(qos: .userInitiated).async {
-      let items =
-        canRead ? Extra.scan(apps, before: edge.minX, screen: bounds) : []
+      let allItems = canRead ? Extra.scanAll(apps, screen: bounds) : []
+      let localLeft = allItems.filter { $0.rect.minX < edge.minX }
+      let activeRightMenuArea = rightArea.map {
+        CGRect(x: $0.minX, y: bounds.minY, width: max(0, $0.maxX - $0.minX), height: bounds.height)
+      }
+      let mirror =
+        !isCheck && rightArea != nil
+        ? Extra.mirrorPlan(
+          allItems: allItems, localLeftCount: localLeft.count, screens: screensInfo,
+          primaryTop: primaryTop, activeRightArea: activeRightMenuArea, dividerX: edge.minX,
+          dividerWidth: edge.width, pocketWidth: initialAnchor.width)
+        : nil
+      let notchObscured = !isCheck && mirror == nil && rightArea.map { edge.minX < $0.minX } == true
+      let items: [Extra]
+      let captureArea: CGRect
+      if let mirror {
+        items = mirror.items
+        captureArea = mirror.area
+      } else if configure && notchObscured {
+        let extrasRight = allItems.filter {
+          $0.rect.minX >= edge.minX && knownKeys.contains($0.key)
+        }
+        items = localLeft + extrasRight
+        captureArea = area
+      } else {
+        items = localLeft
+        captureArea = area
+      }
+      let rightCandidates =
+        !configure && notchObscured && rightArea != nil
+        ? allItems.filter { $0.rect.minX >= rightArea!.minX }
+        : []
       DispatchQueue.main.async {
         let valid = {
           ticket == self.generation && self.marker.button?.window?.frame == edge
@@ -349,7 +421,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
           return false
         }
         guard stable() else { return }
-        let finish: ([Extra]) -> Void = { captured in
+        let finish: ([Extra], [String: (NSImage, Bool)]) -> Void = { captured, rightSnapshots in
           guard stable() else { return }
           let items = self.snapshotCache.resolve(
             captured, allowed: canCapture && CGPreflightScreenCaptureAccess())
@@ -369,6 +441,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
             self.showSettings()
             return
           }
+          if !notchObscured {
+            self.knownNotchHiddenKeys = Set(items.map(\.key))
+          }
           self.scanning = false
           if !isCheck { self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge) }
           self.scannedWithAccess = canRead
@@ -382,26 +457,105 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
               self.folded && !self.presenting && !self.revealing && ticket == self.generation
             }
           }
-          if preview {
-            let work = DispatchWorkItem {
-              if self.folded && self.generation == ticket { self.presentGroups() }
-              self.pendingPreview = nil
+          if notchObscured {
+            self.reconcileFoldedNotchItems(
+              ticket: ticket, menuY: bounds.minY, maxWidth: bounds.width,
+              rightSnapshots: rightSnapshots, previewAfter: preview)
+          } else if preview {
+            if self.placingSpacers {
+              self.pendingPreviewTicket = ticket
+            } else {
+              self.schedulePreview(ticket: ticket, delay: 0.55)
             }
-            self.pendingPreview = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55, execute: work)
           }
         }
         if isCheck {
-          finish(items)
+          finish(items, [:])
         } else {
-          self.captureIcons(items, menu: bounds, area: area, valid: valid) { captured in
+          let proceed: ([Extra]) -> Void = { captured in
             guard stable() else { return }
-            if configure, let rightArea, attempt < 2 {
+            if configure, mirror == nil, let rightArea, attempt < 2 {
               self.recoverNotchIcons(
-                captured, menu: bounds, rightArea: rightArea, ticket: ticket, completion: finish)
+                captured, menu: bounds, rightArea: rightArea, ticket: ticket
+              ) { recovered in
+                finish(recovered, [:])
+              }
+            } else if !rightCandidates.isEmpty, let rightArea, canCapture {
+              let rightMenuArea = CGRect(
+                x: rightArea.minX, y: bounds.minY,
+                width: max(0, rightArea.maxX - rightArea.minX), height: bounds.height)
+              Extra.capture(rightCandidates, screen: rightMenuArea) { rightCaptured in
+                var map = [String: (NSImage, Bool)]()
+                for item in rightCaptured {
+                  if let snap = item.snapshot {
+                    map[item.key] = (snap, item.isMonochrome)
+                  }
+                }
+                finish(captured, map)
+              }
             } else {
-              finish(captured)
+              finish(captured, [:])
             }
+          }
+          self.captureIcons(
+            items, menu: bounds, area: captureArea, mirror: mirror != nil,
+            activeArea: activeRightMenuArea, valid: valid, completion: proceed)
+        }
+      }
+    }
+  }
+
+  // On a standalone notched display where the unfolded divider sits behind the
+  // notch, macOS 26 MenuBarAgent can temporarily reorder a left-of-divider item
+  // to the right of the notch until collapsed. Once collapsed, scan off-screen
+  // items strictly left of the divider to recover the exact hidden list.
+  private func reconcileFoldedNotchItems(
+    ticket: Int, menuY: CGFloat, maxWidth: CGFloat,
+    rightSnapshots: [String: (NSImage, Bool)], previewAfter: Bool
+  ) {
+    after(0.18) {
+      guard self.folded, self.generation == ticket,
+        let divider = self.marker.button?.window?.frame,
+        divider.width > 100
+      else {
+        if previewAfter && self.folded && self.generation == ticket {
+          self.schedulePreview(ticket: ticket, delay: 0.25)
+        }
+        return
+      }
+      let apps = NSWorkspace.shared.runningApplications.filter {
+        $0.processIdentifier != getpid() && $0.processIdentifier > 0
+      }
+      let limit = divider.minX
+      DispatchQueue.global(qos: .userInitiated).async {
+        let offscreen = Extra.scanOffscreen(apps, before: limit, menuY: menuY, maxWidth: maxWidth)
+        DispatchQueue.main.async {
+          guard self.folded, self.generation == ticket else { return }
+          if !offscreen.isEmpty {
+            let existingByKey = Dictionary(
+              self.extras.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+            let merged: [Extra] = offscreen.map { item in
+              if let existing = existingByKey[item.key] {
+                return existing
+              }
+              var updated = item
+              if let snapped = rightSnapshots[item.key] {
+                updated.snapshot = snapped.0
+                updated.isMonochrome = snapped.1
+              }
+              return updated
+            }
+            let resolved = self.snapshotCache.resolve(
+              merged, allowed: CGPreflightScreenCaptureAccess())
+            let changed = resolved.map(\.key) != self.extras.map(\.key)
+            self.extras = resolved
+            self.knownNotchHiddenKeys = Set(resolved.map(\.key))
+            if changed && self.presenting {
+              self.show()
+            }
+          }
+          if previewAfter {
+            self.schedulePreview(ticket: ticket, delay: 0.1)
           }
         }
       }
@@ -437,14 +591,37 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     updateInstaller.install(version, currentVersion: currentAppVersion)
   }
 
-  @objc func click() { handleClick(rightClick: NSApp.currentEvent?.type == .rightMouseUp) }
+  func schedulePreview(ticket: Int, delay: Double) {
+    pendingPreview?.cancel()
+    pendingPreviewTicket = nil
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      if self.folded && self.generation == ticket { self.presentGroups() }
+      self.pendingPreview = nil
+    }
+    pendingPreview = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+  }
 
-  private func handleClick(rightClick: Bool) {
+  @objc func click() {
+    // MenuBarAgent can deliver the status button action right after PocketPress
+    // already handled the same inactive-display click via replica tracking.
+    if pocketPress.recentlyFiredReplica { return }
+    handleClick(
+      rightClick: NSApp.currentEvent?.type == .rightMouseUp,
+      optionClick: NSApp.currentEvent?.modifierFlags.contains(.option) == true)
+  }
+
+  private func handleClick(rightClick: Bool, optionClick: Bool = false) {
     pocketPress.cancelReplica()
     pendingPreview?.cancel()
     pendingPreview = nil
+    pendingPreviewTicket = nil
     if rightClick {
       collapseTimer?.invalidate()
+      let resumeAutoFold = autoFoldActive
+      autoFoldTimer?.invalidate()
+      autoFoldTimer = nil
       let menu = NSMenu()
       if let update = availableUpdate {
         let item = menu.addItem(
@@ -467,6 +644,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       menu.popUp(positioning: nil, at: NSPoint(x: inlineWidth, y: -4),
         in: notchPocket.menuAnchor ?? toggle.button)
       restartCollapseTimer()
+      if resumeAutoFold && !folded && !scanning {
+        autoFoldActive = true
+        restartAutoFoldTimer()
+      }
     } else if revealing {
       endReveal()
       dismissGroups()
@@ -475,7 +656,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     } else if !folded {
       returnToFolded = false
       fold()
-    } else if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+    } else if optionClick {
       expand()
     } else if closingGroups {
       presentGroups()

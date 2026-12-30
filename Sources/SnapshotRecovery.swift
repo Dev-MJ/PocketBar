@@ -6,6 +6,7 @@ struct SnapshotCache {
   private struct Entry {
     let image: NSImage
     let monochrome: Bool
+    let quality: Extra.CaptureQuality
   }
 
   private struct Key: Hashable {
@@ -22,6 +23,7 @@ struct SnapshotCache {
         var cleared = item
         cleared.snapshot = nil
         cleared.isMonochrome = false
+        cleared.captureQuality = .composite
         cleared.usingCachedSnapshot = false
         return cleared
       }
@@ -35,10 +37,19 @@ struct SnapshotCache {
       guard AXUIElementGetPid(result[i].element, &pid) == .success, pid > 0 else { continue }
       let key = Key(placement: result[i].key, pid: pid)
       if let image = result[i].snapshot {
-        next[key] = Entry(image: image, monochrome: result[i].isMonochrome)
+        if let saved = next[key], saved.quality > result[i].captureQuality {
+          result[i].snapshot = saved.image
+          result[i].isMonochrome = saved.monochrome
+          result[i].captureQuality = saved.quality
+          result[i].usingCachedSnapshot = true
+        } else {
+          next[key] = Entry(
+            image: image, monochrome: result[i].isMonochrome, quality: result[i].captureQuality)
+        }
       } else if let saved = next[key] {
         result[i].snapshot = saved.image
         result[i].isMonochrome = saved.monochrome
+        result[i].captureQuality = saved.quality
         result[i].usingCachedSnapshot = true
       }
     }
@@ -51,23 +62,60 @@ extension PocketBar {
   // Capture only missing images on a retry. Re-read AX coordinates after
   // layout settles, but keep the original frames for placement and animation.
   func captureIcons(
-    _ items: [Extra], menu: CGRect, area: CGRect, valid: @escaping () -> Bool,
+    _ items: [Extra], menu: CGRect, area: CGRect, mirror: Bool = false,
+    activeArea: CGRect? = nil, valid: @escaping () -> Bool,
     completion: @escaping ([Extra]) -> Void
   ) {
-    Extra.capture(items, screen: area) { first in
-      guard valid(), first.contains(where: {
-        $0.snapshot == nil && ($0.rect.isEmpty || CaptureBounds.capturableRect($0.rect, in: area) != nil)
-      }),
-        CGPreflightScreenCaptureAccess()
-      else {
-        completion(first)
-        return
-      }
-      self.after(0.18) {
-        guard valid() else { completion(first); return }
-        Extra.retryMissing(first, menu: menu, area: area, valid: valid, completion: completion)
+    func runMirrorCapture(_ base: [Extra], done: @escaping ([Extra]) -> Void) {
+      Extra.capture(base, screen: area, mirror: mirror) { first in
+        guard valid(), first.contains(where: {
+          $0.snapshot == nil
+            && ($0.rect.isEmpty || CaptureBounds.capturableRect($0.captureRect ?? $0.rect, in: area) != nil)
+        }),
+          CGPreflightScreenCaptureAccess()
+        else {
+          done(first)
+          return
+        }
+        self.after(0.18) {
+          guard valid() else { done(first); return }
+          Extra.retryMissing(
+            first, menu: menu, area: area, mirror: mirror, valid: valid, completion: done)
+        }
       }
     }
+    if mirror, let activeArea, !activeArea.isNull, !activeArea.isEmpty {
+      let activeIndices = items.indices.filter {
+        items[$0].captureRect == nil
+          && CaptureBounds.capturableRect(items[$0].rect, in: activeArea) != nil
+      }
+      if !activeIndices.isEmpty {
+        let activeItems = activeIndices.map { items[$0] }
+        Extra.capture(activeItems, screen: activeArea, mirror: false) { activeCaptured in
+          guard valid() else { completion(items); return }
+          var merged = items
+          for (idx, item) in zip(activeIndices, activeCaptured) {
+            merged[idx].snapshot = item.snapshot
+            merged[idx].isMonochrome = item.isMonochrome
+            merged[idx].captureQuality = item.captureQuality
+          }
+          let mirrorIndices = merged.indices.filter { merged[$0].snapshot == nil && merged[$0].captureRect != nil }
+          guard !mirrorIndices.isEmpty else { completion(merged); return }
+          let mirrorSubset = mirrorIndices.map { merged[$0] }
+          runMirrorCapture(mirrorSubset) { mirrorCaptured in
+            var final = merged
+            for (idx, item) in zip(mirrorIndices, mirrorCaptured) {
+              final[idx].snapshot = item.snapshot
+              final[idx].isMonochrome = item.isMonochrome
+              final[idx].captureQuality = item.captureQuality
+            }
+            completion(final)
+          }
+        }
+        return
+      }
+    }
+    runMirrorCapture(items, done: completion)
   }
 
   // Temporarily shrink only our own two slots. MenuBarAgent can then move

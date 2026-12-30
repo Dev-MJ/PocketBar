@@ -14,9 +14,13 @@ final class PocketPress: NSView {
     willSet { resizingFrom = button?.window?.frame.origin }
   }
   private var pressed: Int?
-  private var replicaDown: (point: CGPoint, button: Int)?
-  var openReplicaMenu: (() -> Void)?
+  private var replicaDown: (point: CGPoint, button: Int, option: Bool)?
+  var openReplicaAction: ((_ rightClick: Bool, _ optionClick: Bool) -> Void)?
   private var replicaClick: (work: DispatchWorkItem, fire: () -> Void)?
+  private var lastReplicaFire: TimeInterval = 0
+  var recentlyFiredReplica: Bool {
+    ProcessInfo.processInfo.systemUptime - lastReplicaFire < 0.25
+  }
 
   func install(on button: NSStatusBarButton) {
     guard let slot = button.window else { return }
@@ -64,16 +68,18 @@ final class PocketPress: NSView {
     let isDown = event.type == .leftMouseDown || event.type == .rightMouseDown
     if isDown { cancelReplica() }
     guard isDown || replicaDown?.button == event.buttonNumber,
-      event.modifierFlags.intersection([.option, .command, .shift, .control]).isEmpty,
+      event.modifierFlags.intersection([.command, .shift, .control]).isEmpty,
       let point = event.screenPoint
     else { return }
+    let option = event.modifierFlags.contains(.option)
     if isDown {
       guard let target = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) }),
         target != button?.window?.screen, point.y > target.frame.maxY - 48
       else { return }
-      replicaDown = (point, event.buttonNumber)
+      replicaDown = (point, event.buttonNumber, option)
     } else if let down = replicaDown {
       replicaDown = nil
+      let isOption = down.option || option
       let fire: () -> Void = { [weak self] in
         guard let self else { return }
         self.replicaClick = nil
@@ -81,8 +87,12 @@ final class PocketPress: NSView {
           NSMouseInRect(point, self.surface.frame, false),
           let button = self.button, let action = button.action
         else { return }
-        if down.button == 1 { self.openReplicaMenu?() }
-        else { NSApp.sendAction(action, to: button.target, from: button) }
+        self.lastReplicaFire = ProcessInfo.processInfo.systemUptime
+        if let openReplicaAction = self.openReplicaAction {
+          openReplicaAction(down.button == 1, isOption)
+        } else {
+          NSApp.sendAction(action, to: button.target, from: button)
+        }
       }
       let work = DispatchWorkItem(block: fire)
       replicaClick = (work, fire)
@@ -127,6 +137,7 @@ final class PocketPress: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func mouseDown(with event: NSEvent) {
     cancelReplica()
+    lastReplicaFire = 0
     pressed = event.buttonNumber
   }
   override func rightMouseDown(with event: NSEvent) { mouseDown(with: event) }
@@ -143,10 +154,16 @@ final class PocketPress: NSView {
     if let down = replicaDown, down.button == event.buttonNumber {
       replicaDown = nil
       guard inside, NSMouseInRect(down.point, surface.frame, false),
-        event.modifierFlags.intersection([.option, .command, .shift, .control]).isEmpty,
+        event.modifierFlags.intersection([.command, .shift, .control]).isEmpty,
         let button, let action = button.action
       else { return }
-      NSApp.sendAction(action, to: button.target, from: button)
+      lastReplicaFire = ProcessInfo.processInfo.systemUptime
+      if let openReplicaAction = self.openReplicaAction {
+        openReplicaAction(
+          down.button == 1, down.option || event.modifierFlags.contains(.option))
+      } else {
+        NSApp.sendAction(action, to: button.target, from: button)
+      }
     }
   }
 }

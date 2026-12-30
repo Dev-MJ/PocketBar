@@ -56,8 +56,31 @@ extension PocketBar {
     let apps = NSWorkspace.shared.runningApplications.filter {
       $0.processIdentifier > 0 && $0.processIdentifier != getpid()
     }
+    let rightArea = screen.auxiliaryTopRightArea
+    let screensInfo = NSScreen.screens.map { (frame: $0.frame, notched: $0.auxiliaryTopRightArea != nil) }
+    let primaryTop = primary.frame.maxY
+    let knownKeys = knownNotchHiddenKeys
     DispatchQueue.global(qos: .utility).async {
-      let items = Extra.scan(apps, before: edge.minX, screen: bounds)
+      let allItems = Extra.scanAll(apps, screen: bounds)
+      let localLeft = allItems.filter { $0.rect.minX < edge.minX }
+      let activeRightMenuArea = rightArea.map {
+        CGRect(x: $0.minX, y: bounds.minY, width: max(0, $0.maxX - $0.minX), height: bounds.height)
+      }
+      let mirror =
+        rightArea != nil
+        ? Extra.mirrorPlan(
+          allItems: allItems, localLeftCount: localLeft.count, screens: screensInfo,
+          primaryTop: primaryTop, activeRightArea: activeRightMenuArea, dividerX: edge.minX,
+          dividerWidth: edge.width, pocketWidth: slot.width)
+        : nil
+      let items: [Extra]
+      if let mirror {
+        items = mirror.items
+      } else if let rightArea, edge.minX < rightArea.minX {
+        items = localLeft + allItems.filter { $0.rect.minX >= edge.minX && knownKeys.contains($0.key) }
+      } else {
+        items = localLeft
+      }
       DispatchQueue.main.async {
         guard self.refreshID == id else { return }
         let valid = {
@@ -69,20 +92,24 @@ extension PocketBar {
           self.refreshID = nil
           return
         }
-        let area = CaptureBounds.captureArea(
-          menu: bounds, rightArea: screen.auxiliaryTopRightArea, dividerX: edge.minX)
+        let area =
+          mirror?.area
+          ?? CaptureBounds.captureArea(
+            menu: bounds, rightArea: rightArea, dividerX: edge.minX)
         let changed = !items.elementsEqual(self.extras) { a, b in
           a.key == b.key && a.rect == b.rect && a.name == b.name && CFEqual(a.element, b.element)
         }
         let needsRetry = self.extras.contains {
           ($0.snapshot == nil || $0.usingCachedSnapshot)
-            && CaptureBounds.capturableRect($0.rect, in: area) != nil
+            && CaptureBounds.capturableRect($0.captureRect ?? $0.rect, in: area) != nil
         }
         guard changed || (needsRetry && CGPreflightScreenCaptureAccess()) else {
           self.refreshID = nil
           return
         }
-        self.captureIcons(items, menu: bounds, area: area, valid: valid) { captured in
+        self.captureIcons(
+          items, menu: bounds, area: area, mirror: mirror != nil,
+          activeArea: activeRightMenuArea, valid: valid) { captured in
           guard self.refreshID == id else { return }
           self.refreshID = nil
           guard valid() else { return }

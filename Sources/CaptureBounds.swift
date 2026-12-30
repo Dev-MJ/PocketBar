@@ -6,27 +6,16 @@ enum CaptureBounds {
     let length: CGFloat
   }
 
+  // Exceeding every display width makes MenuBarAgent treat the single divider
+  // as an off-screen barrier on all mirrored menu bars (notched, wide, and
+  // mixed-size) without displacing right-side items or spawning extra spacers.
+  static let collapsedDividerLength: CGFloat = 10000
+
   static func dividerPlan(
     _ screens: [(width: CGFloat, notchRight: CGFloat?)],
     rightOccupied: CGFloat = 64
   ) -> DividerPlan {
-    // MenuBarAgent mirrors every status item on every display. Keep each slot
-    // inside the narrowest screen's remaining room to the left of right-side
-    // items (and below the half-width limit) so the pocket and clock stay visible.
-    let occupied = max(64, rightOccupied)
-    let caps = screens.map { screen -> CGFloat in
-      let half = screen.width / 2
-      guard let notch = screen.notchRight else { return min(half, max(32, screen.width - occupied)) }
-      // If right-side items already extend past the notch (active on a wider display),
-      // keep each slot compact enough to leave the notched display's system area clear.
-      let room = occupied < notch ? notch - occupied : max(180, notch - 540)
-      return min(half, room)
-    }
-    let slot = max(32, floor((caps.min() ?? 720) - 24))
-    let span = screens.map { $0.notchRight ?? $0.width }.max() ?? 1440
-    // Leave 64pt of shrinkage headroom in case right-side items narrow later.
-    let needed = max(slot, span - max(64, occupied - 64))
-    return DividerPlan(count: Int(ceil(needed / slot)), length: slot - 16)
+    DividerPlan(count: 1, length: collapsedDividerLength)
   }
 
   static func adjacent(_ frames: [CGRect], before toggle: CGRect) -> Bool {
@@ -39,18 +28,37 @@ enum CaptureBounds {
 
   // The notch's safe area can be shorter than the menu bar. Check horizontal
   // clearance on the same row and reject hidden bars and occupied slots.
+  // When MenuBarAgent hides Pocket (and an adjacent wide item) behind the notch,
+  // place the pocket flush left of the leftmost visible item if room remains
+  // between the notch edge and that item.
   static func hiddenPocket(
-    in area: CGRect, items: [(frame: CGRect, pocket: Bool, visible: Bool)]
+    in area: CGRect, items: [(frame: CGRect, pocket: Bool, visible: Bool)],
+    screenMinX: CGFloat? = nil
   ) -> CGRect? {
     let row = items.filter {
       $0.frame.maxY == area.maxY && $0.frame.minX >= area.minX && $0.frame.maxX <= area.maxX
     }
     let shown = row.filter(\.visible)
-    guard !shown.isEmpty, !shown.contains(where: \.pocket),
-      let slot = row.first(where: \.pocket)?.frame,
+    guard !shown.isEmpty, !shown.contains(where: \.pocket) else { return nil }
+    if let slot = row.first(where: \.pocket)?.frame,
       !items.contains(where: { $0.visible && $0.frame.intersects(slot) })
+    {
+      return slot
+    }
+    let minX = screenMinX ?? -CGFloat.greatestFiniteMagnitude
+    guard let hidden = items.first(where: {
+      $0.pocket && !$0.visible && $0.frame.maxY == area.maxY
+        && $0.frame.minX >= minX && $0.frame.minX < area.minX && $0.frame.maxX <= area.maxX
+    })?.frame,
+      let leftmost = shown.map(\.frame.minX).min()
     else { return nil }
-    return slot
+    let fallback = CGRect(
+      x: leftmost - hidden.width, y: hidden.minY,
+      width: hidden.width, height: hidden.height)
+    guard fallback.minX >= area.minX,
+      !items.contains(where: { $0.visible && $0.frame.intersects(fallback) })
+    else { return nil }
+    return fallback
   }
 
   // Only the system status window determines the height. AX rectangles from
@@ -93,20 +101,21 @@ enum CaptureBounds {
   }
 
   // Only treat spacerEdge as an active constraint when the spacer actually sits
-  // between leftBoundary and the pocket on the same screen. If MenuBarAgent pushed
-  // the spacer behind a notch or onto another display, fall back to the free space
-  // between leftBoundary and the pocket itself and reserve inline space on toggle.
+  // between leftBoundary and the pocket on the same screen. When valid, the area
+  // immediately left of `validSpacer` is already empty so we anchor the inline bar
+  // there without widening `toggle` (even if an always-visible item sits between
+  // the divider and Pocket). Only widen `toggle` when no valid spacer exists here.
   static func inlineBudget(
     screenWidth: CGFloat, right: CGFloat, leftBoundary: CGFloat, spacerEdge: CGFloat?
-  ) -> (budget: CGFloat, reserveSpace: Bool) {
+  ) -> (budget: CGFloat, reserveSpace: Bool, anchorRight: CGFloat) {
     let validSpacer: CGFloat? = spacerEdge.flatMap { edge in
       edge > leftBoundary && edge <= right + 1 ? edge : nil
     }
-    let effectiveRight = validSpacer ?? right
-    let available = max(0, effectiveRight - leftBoundary)
+    let anchorRight = validSpacer ?? right
+    let available = max(0, anchorRight - leftBoundary)
     let budget = min(480, screenWidth * 0.28, available)
-    let reserveSpace = validSpacer == nil || abs(effectiveRight - right) > 1
-    return (budget, reserveSpace)
+    let reserveSpace = validSpacer == nil
+    return (budget, reserveSpace, anchorRight)
   }
 
   // On a notched display, widening the toggle slot when another status item sits
@@ -123,5 +132,96 @@ enum CaptureBounds {
     if onNotchedScreen { return 0 }
     return max(
       0, min(layout.budget, (narrowestNotchRightWidth ?? .infinity) - rightOffsetFromScreenEnd))
+  }
+
+  struct MirrorSlot: Equatable {
+    let bundleID: String
+    let frame: CGRect
+  }
+
+  struct AXCandidate: Equatable {
+    let index: Int
+    let bundleID: String
+    let rect: CGRect
+  }
+
+  struct MatchedMirrorSlot: Equatable {
+    let index: Int
+    let captureRect: CGRect
+  }
+
+  // Locate PocketBar's divider + pocket pair on an unnotched mirrored menu bar
+  // (allowing always-visible items between divider and pocket) and return all
+  // on-screen status item windows strictly to the left of the divider.
+  static func mirrorSlotsBeforeBoundary(
+    windows: [MirrorSlot], pocketBundleID: String, dividerWidth: CGFloat, pocketWidth: CGFloat
+  ) -> (boundaryX: CGFloat, boundaryHeight: CGFloat, slots: [MirrorSlot])? {
+    let sorted = windows.sorted { $0.frame.minX < $1.frame.minX }
+    guard sorted.count >= 2 else { return nil }
+    guard
+      let pocketIndex = sorted.lastIndex(where: { p in
+        (p.bundleID == pocketBundleID || p.bundleID == "Pocket")
+          && abs(p.frame.width - pocketWidth) <= 2
+      }),
+      pocketIndex > 0,
+      let boundary = sorted[..<pocketIndex].last(where: { b in
+        (b.bundleID == pocketBundleID || b.bundleID == "Boundary")
+          && abs(b.frame.width - dividerWidth) <= 2
+      })
+    else { return nil }
+    let left = sorted.filter { $0.frame.maxX <= boundary.frame.minX + 1 }
+    return (boundary.frame.minX, boundary.frame.height, left)
+  }
+
+  // Match an unnotched mirror display's left-of-divider status windows back to
+  // the active display's AX status items. This recovers items that macOS 26
+  // MenuBarAgent temporarily reorders to the right of a notch-obscured divider.
+  static func matchMirrorSlots(
+    _ slots: [MirrorSlot], to candidates: [AXCandidate], dividerX: CGFloat
+  ) -> [MatchedMirrorSlot] {
+    var used = Set<Int>()
+    var matched = [MatchedMirrorSlot]()
+    let systemBundles: Set<String> = ["com.apple.controlcenter", "com.apple.systemuiserver"]
+    for slot in slots {
+      let pool = candidates.filter { candidate in
+        guard !used.contains(candidate.index) else { return false }
+        if slot.bundleID.isEmpty {
+          return systemBundles.contains(candidate.bundleID)
+        }
+        return candidate.bundleID == slot.bundleID
+      }
+      guard !pool.isEmpty else { continue }
+      let pick: AXCandidate?
+      if pool.count == 1 {
+        pick = pool[0]
+      } else {
+        let leftPool = pool.filter { $0.rect.minX < dividerX }
+        if !leftPool.isEmpty {
+          pick = leftPool.min { a, b in
+            let da = abs(a.rect.width - slot.frame.width)
+            let db = abs(b.rect.width - slot.frame.width)
+            return da != db ? da < db : a.rect.minX < b.rect.minX
+          }
+        } else {
+          let best = pool.min { a, b in
+            let da = abs(a.rect.width - slot.frame.width)
+            let db = abs(b.rect.width - slot.frame.width)
+            return da != db ? da < db : a.rect.minX < b.rect.minX
+          }
+          pick = best.flatMap { abs($0.rect.width - slot.frame.width) <= 20 ? $0 : nil }
+        }
+      }
+      guard let chosen = pick else { continue }
+      used.insert(chosen.index)
+      let targetW = min(slot.frame.width, max(20, chosen.rect.width))
+      let targetH = min(slot.frame.height, max(20, chosen.rect.height))
+      let captureRect = CGRect(
+        x: slot.frame.minX + (slot.frame.width - targetW) / 2,
+        y: slot.frame.minY + (slot.frame.height - targetH) / 2,
+        width: targetW,
+        height: targetH)
+      matched.append(MatchedMirrorSlot(index: chosen.index, captureRect: captureRect))
+    }
+    return matched
   }
 }

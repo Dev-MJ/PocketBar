@@ -114,6 +114,26 @@ enum IconTransparency {
     return context.makeImage()
   }
 
+  // Verify a direct alpha-channel capture actually contains visible glyph ink.
+  static func hasVisibleInk(_ image: CGImage) -> Bool {
+    let w = image.width
+    let h = image.height
+    guard w >= 3, h >= 8, let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let context = CGContext(
+        data: nil, width: w, height: h, bitsPerComponent: 8,
+        bytesPerRow: 4 * w, space: space,
+        bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue
+          | CGImageAlphaInfo.premultipliedLast.rawValue),
+      let data = context.data?.assumingMemoryBound(to: UInt8.self)
+    else { return false }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    var ink = 0
+    for i in 0..<(w * h) {
+      if data[4 * i + 3] >= 24 { ink += 1 }
+    }
+    return ink >= max(4, w * h / 200)
+  }
+
   // Distinguish single-ink template glyphs from multicolor app icons so tinting
   // improves dark/light contrast without flattening colorful logos or badges.
   static func isMonochrome(_ image: CGImage) -> Bool {

@@ -64,7 +64,7 @@ extension PocketBar {
       }
       guard let button = toggle.button, let image = button.image, image.isTemplate,
         image.size.width == 19 + inlineWidth, let slot = button.window,
-        strip.frame.maxX == slot.frame.minX + inlineWidth,
+        strip.frame.maxX == slot.frame.minX + inlineWidth - inlineOffset,
         pocketPress.window?.collectionBehavior.contains(.canJoinAllSpaces) == true
       else { exit(68) }
       NotificationCenter.default.post(name: NSWindow.didChangeScreenNotification, object: slot)

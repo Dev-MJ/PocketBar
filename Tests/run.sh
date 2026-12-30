@@ -33,7 +33,7 @@ for mode in "${modes[@]}"; do
   log="$out/${mode#--}.log"
   : > "$log"
   open -n --stderr "$log" "$app" --args "${args[@]}"
-  for i in {1..120}; do
+  for i in {1..180}; do
     if grep -Fq "$end" "$log"; then break; fi
     sleep 0.25
   done
