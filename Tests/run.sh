@@ -12,13 +12,14 @@ if pgrep -x PocketBar >/dev/null; then
 fi
 modes=("${1:---ux-test}")
 if [[ "$modes[1]" == --all ]]; then
-  modes=(--login-test --saved-position-test --recovery-test --layout-test --ux-test --menu-test --window --hover-test --refresh-test)
+  modes=(--selection-test --login-test --saved-position-test --recovery-test --layout-test --ux-test --menu-test --window --hover-test --refresh-test)
 elif [[ "$modes[1]" == --menu-test && "${2:-}" == --window ]]; then
   modes=(--window)
 fi
 for mode in "${modes[@]}"; do
   args=("$mode")
   case "$mode" in
+    --selection-test) args=(--check --selection-test); end="Selection and late arrival passed" ;;
     --recovery-test) args=(--check --recovery-test); end="Retry, snapshot cache and slot restoration passed" ;;
     --login-test) args=(--check --login-test -folded YES); end="Login folded=1 hidden=1" ;;
     --saved-position-test) args=(--check --login-test --saved-position-test -folded YES); end="Login folded=1 hidden=1" ;;

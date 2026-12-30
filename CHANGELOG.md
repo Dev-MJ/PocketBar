@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.0.6
+
+- Choose which icons to hide in Settings. After upgrading from 0.0.5 or earlier, make this selection once. PocketBar keeps the menu bar expanded if it detects an unchecked icon in the hidden area.
+- Settings highlights icons to move to the right of the divider and enables Collapse & Preview when the layout is ready.
+- Keep the menu bar still during placement checks and pulse the pocket icon. Use each display’s own menu bar region and account for the camera housing.
+- Split wide dividers on macOS 27 to improve folding across displays of different sizes.
+
 ## 0.0.5
 
 - Build 8 uses a single off-screen divider for faster folding and expanding across wide, notched, and multiple displays. It fixes icons remaining visible after folding, keeps the pocket clickable near the notch, and restores automatic folding after Expand All.

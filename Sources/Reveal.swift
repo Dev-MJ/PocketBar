@@ -15,6 +15,15 @@ final class Reveal {
   var visibleFrame: CGRect? { overlay?.frame }
   var iconOpacities: [CGFloat] { overlay?.contentView?.subviews.map(\.alphaValue) ?? [] }
   private var cover: NSPanel?
+  private var foldCovers = [NSPanel]()
+  private var foldEpoch = 0
+  var holdingFold: Bool { !foldCovers.isEmpty }
+  #if UX_TEST
+    var foldCoverCount: Int { foldCovers.count }
+    var pulseCount: Int {
+      foldCovers.filter { $0.contentView?.layer?.sublayers?.last?.animation(forKey: "pulse") != nil }.count
+    }
+  #endif
   private var revealWidth: CGFloat = 440
   private var divider = CGRect.zero
   private var background: CGImage?
@@ -32,6 +41,144 @@ final class Reveal {
     cover?.orderOut(nil)
     cover = nil
     background = nil
+  }
+
+  // Each display has its own wallpaper, menu height, backing scale and notch.
+  // Only cover rows that actually exist, including inactive menu bars.
+  private struct Row {
+    let frame: CGRect
+    let source: CGRect
+    let pocketX: CGFloat
+  }
+
+  private func foldRows(anchor: NSWindow, leftmost: CGFloat, replica: CGRect?) -> [Row] {
+    let screens = NSScreen.screens
+    guard let active = anchor.screen, let top = screens.first?.frame.maxY,
+      CaptureBounds.menuBar(screen: active.frame, primaryTop: top, slot: anchor.frame) != nil
+    else { return [] }
+    let windows = screens.count > 1
+      ? CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] ?? [] : []
+    var bars = [CGRect]()
+    var pockets = [CGRect]()
+    for window in windows {
+      guard let level = window[kCGWindowLayer as String] as? Int,
+        level == NSWindow.Level.mainMenu.rawValue || level == NSWindow.Level.statusBar.rawValue,
+        let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+        var frame = CGRect(dictionaryRepresentation: bounds)
+      else { continue }
+      if level == NSWindow.Level.mainMenu.rawValue {
+        bars.append(frame)
+      } else if let name = window[kCGWindowName as String] as? String,
+        name == "Pocket" || name == Bundle.main.bundleIdentifier,
+        abs(frame.width - anchor.frame.width) <= 1
+      {
+        frame.origin.y = top - frame.maxY
+        pockets.append(frame)
+      }
+    }
+    return screens.compactMap { screen in
+      let bounds = screen.frame
+      let height: CGFloat
+      if screen == active {
+        height = anchor.frame.height
+      } else if let bar = bars.first(where: {
+        $0.minX == bounds.minX && $0.width == bounds.width && $0.minY == top - bounds.maxY
+          && $0.height > 0 && $0.height <= 64
+      }) {
+        height = bar.height
+      } else {
+        return nil
+      }
+      let offset = bounds.maxX - active.frame.maxX
+      guard let region = CaptureBounds.foldRegion(screen: bounds, primaryTop: top, height: height,
+        rightArea: screen.auxiliaryTopRightArea, leftmost: leftmost + offset)
+      else { return nil }
+      // Prefer a measured replica. macOS 27 can composite the entire row
+      // into one window, in which case status slots are aligned from the right.
+      let center = replica.flatMap { region.frame.contains($0) ? $0.midX : nil }
+        ?? pockets.first(where: { region.frame.contains($0) })?.midX
+        ?? (anchor.frame.midX + offset)
+      return Row(frame: region.frame, source: region.source, pocketX: center - region.frame.minX)
+    }
+  }
+
+  func holdForFold(anchor: NSWindow, leftmost: CGFloat, replica: CGRect?,
+    valid: @escaping () -> Bool, ready: @escaping () -> Void)
+  {
+    cancelFold()
+    let id = foldEpoch
+    let rows = foldRows(anchor: anchor, leftmost: leftmost, replica: replica)
+    guard !rows.isEmpty, CGPreflightScreenCaptureAccess() else { ready(); return }
+    var remaining = rows.count
+    var captures = [(Row, CGImage)]()
+    // Collect on the main queue and commit once. A slow or disconnected
+    // display must not block the others or resurrect an old capture.
+    func finish() {
+      guard remaining >= 0 else { return }
+      remaining = -1
+      guard valid() else { return }
+      if self.foldEpoch == id {
+        for (row, image) in captures {
+          let panel = self.makePanel(image: image, frame: row.frame, blendEdges: false)
+          panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 5)
+          self.addPulse(to: panel, image: image, center: row.pocketX)
+          self.foldCovers.append(panel)
+          self.show(panel)
+        }
+      }
+      ready()
+    }
+    for row in rows {
+      SCScreenshotManager.captureImage(in: row.source) { image, _ in
+        DispatchQueue.main.async {
+          guard remaining > 0 else { return }
+          if let image { captures.append((row, image)) }
+          remaining -= 1
+          if remaining == 0 { finish() }
+        }
+      }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { finish() }
+  }
+
+  // Dim the captured glyph with a strip of its own menu background. Animating
+  // the real button alone would be invisible under the still image.
+  private func addPulse(to panel: NSPanel, image: CGImage, center: CGFloat) {
+    guard let layer = panel.contentView?.layer, center >= 16, center <= panel.frame.width - 16,
+      !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+    let dim = CALayer()
+    dim.frame = CGRect(x: floor(center) - 12, y: 0, width: 25, height: panel.frame.height)
+    dim.contents = image
+    dim.contentsRect = CGRect(x: (center - 15) / panel.frame.width, y: 0,
+      width: 2 / panel.frame.width, height: 1)
+    dim.opacity = 0
+    layer.addSublayer(dim)
+    dim.add(PocketIcon.pulse(from: 0, to: 0.68), forKey: "pulse")
+  }
+
+  func cancelFold() {
+    foldEpoch += 1
+    for panel in foldCovers { panel.orderOut(nil) }
+    foldCovers.removeAll()
+  }
+
+  func finishFold() {
+    guard holdingFold else { return }
+    let id = foldEpoch
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.23) { [weak self] in
+      guard let self, self.foldEpoch == id else { return }
+      if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        self.cancelFold()
+        return
+      }
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.16
+        context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        for panel in self.foldCovers { panel.animator().alphaValue = 0 }
+      } completionHandler: {
+        if self.foldEpoch == id { self.cancelFold() }
+      }
+    }
   }
 
   func prepare(anchor: NSWindow, divider: CGRect, width: CGFloat, canCapture: @escaping () -> Bool)
@@ -53,14 +200,19 @@ final class Reveal {
     else { return }
     let rect = CGRect(x: left, y: primary.frame.maxY - area.maxY, width: area.width, height: height)
     let id = epoch
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) {
+    func captureBackground() {
       guard self.epoch == id, canCapture() else { return }
+      if self.holdingFold {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { captureBackground() }
+        return
+      }
       SCScreenshotManager.captureImage(in: rect) { image, _ in
         DispatchQueue.main.async {
           if self.epoch == id && canCapture() { self.background = image }
         }
       }
     }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { captureBackground() }
   }
 
   func finishMenu() {
@@ -174,7 +326,7 @@ final class Reveal {
     CATransaction.flush()
   }
 
-  private func makePanel(image: CGImage, frame: CGRect) -> NSPanel {
+  private func makePanel(image: CGImage, frame: CGRect, blendEdges: Bool = true) -> NSPanel {
     let panel = MenuStripPanel(
       contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
       defer: false)
@@ -194,6 +346,7 @@ final class Reveal {
     strip.frame = view.bounds
     strip.contents = image
     layer.addSublayer(strip)
+    guard blendEdges else { return panel }
     // Blend the ends into the live menu bar when the newly active app
     // changes its tint. Keep the actual icon path fully opaque.
     let edges = CAGradientLayer()

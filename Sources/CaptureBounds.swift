@@ -18,6 +18,27 @@ enum CaptureBounds {
     DividerPlan(count: 1, length: collapsedDividerLength)
   }
 
+  // On macOS 27 MenuBarAgent may discard an individual slot wider than
+  // half the display. Size every slot for the smallest menu bar.
+  static func splitDividerPlan(_ screens: [(width: CGFloat, notchRight: CGFloat?)]) -> DividerPlan {
+    let cap = screens.map { min($0.width / 2, $0.notchRight ?? $0.width) }.min() ?? 720
+    let slot = max(48, floor(cap) - 24)
+    let span = screens.map { $0.notchRight ?? $0.width }.max() ?? 1440
+    return .init(count: max(2, min(24, Int(ceil((span - 80) / slot)))), length: slot - 16)
+  }
+
+  // AppKit's screen coordinates grow upwards. ScreenCaptureKit measures
+  // downwards from the primary display, even on a display above it.
+  static func foldRegion(screen: CGRect, primaryTop: CGFloat, height: CGFloat,
+    rightArea: CGRect?, leftmost: CGFloat) -> (frame: CGRect, source: CGRect)? {
+    guard height > 0, height <= 64, height <= screen.height else { return nil }
+    let left = max(screen.minX, rightArea?.minX ?? floor(leftmost - screen.width / 2 - 48))
+    let right = min(screen.maxX, rightArea?.maxX ?? screen.maxX)
+    guard right > left else { return nil }
+    let frame = CGRect(x: left, y: screen.maxY - height, width: right - left, height: height)
+    return (frame, CGRect(x: left, y: primaryTop - screen.maxY, width: frame.width, height: height))
+  }
+
   static func adjacent(_ frames: [CGRect], before toggle: CGRect) -> Bool {
     let sorted = frames.sorted { $0.minX < $1.minX }
     guard !sorted.isEmpty, !toggle.isEmpty, sorted.allSatisfy({

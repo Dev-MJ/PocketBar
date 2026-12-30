@@ -15,7 +15,11 @@
 "collapse" = "Collapse PocketBar";
 "settings.title" = "PocketBar Settings";
 "location" = "Icon Placement";
-"location.tip" = "Hold ⌘ and drag an icon to the left of │ to add it to this list.";
+"location.tip" = "Check icons to hide. Hold ⌘ and drag icons you want to keep visible.";
+"hide.blocked" = "Move the highlighted icons (%ld) to the right of │ in the menu bar to collapse.";
+"hide.move" = "Move right of │ →";
+"hide.review" = "Keep only checked icons to the left of │ before collapsing.";
+"hide.item" = "Hide %@";
 "location.access" = "To list icons, allow Accessibility under Permissions below.";
 "access.enabled" = "Accessibility is enabled.";
 "location.empty" = "There are no icons to the left of the divider yet.";

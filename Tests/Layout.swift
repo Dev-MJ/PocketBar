@@ -12,7 +12,7 @@ extension PocketBar {
         guard let button = toggle.button?.window, button.occlusionState.contains(.visible),
           dividerWindows.count == dividerPlan.count, marker.length == dividerPlan.length
         else { return false }
-        return CaptureBounds.adjacent(dividerWindows.map(\.frame), before: button.frame)
+        return settledDividerFrames(before: button.frame)
       }
       for _ in 0..<90 {
         if settled() { break }

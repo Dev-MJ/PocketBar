@@ -19,6 +19,25 @@ struct CaptureBoundsTests {
     precondition(clipped.maxY == bar.maxY && bar.contains(clipped))
     let notchMenu = CGRect(x: 0, y: 0, width: 1512, height: 38)
     let rightArea = CGRect(x: 842, y: 944, width: 670, height: 38)
+    let folded = CaptureBounds.foldRegion(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
+      primaryTop: 982, height: 38, rightArea: rightArea, leftmost: 300)!
+    precondition(folded.frame == rightArea && folded.source == CGRect(x: 842, y: 0, width: 670, height: 38))
+    let above = CaptureBounds.foldRegion(screen: CGRect(x: -1512, y: 1440, width: 1512, height: 982),
+      primaryTop: 1440, height: 38, rightArea: rightArea.offsetBy(dx: -1512, dy: 1440), leftmost: -1400)!
+    precondition(above.source == CGRect(x: -670, y: -982, width: 670, height: 38))
+    precondition(above.frame.maxY == 2422)
+    precondition(CaptureBounds.foldRegion(screen: screen, primaryTop: 1200, height: 0,
+      rightArea: nil, leftmost: -1500) == nil)
+    let secondary = CaptureBounds.foldRegion(screen: screen, primaryTop: 1200, height: 30,
+      rightArea: nil, leftmost: -1300)!
+    precondition(secondary.source == bar && secondary.frame.maxY == screen.maxY)
+    let singleSplit = CaptureBounds.splitDividerPlan([(2560, nil)])
+    precondition(singleSplit.count == 2 && singleSplit.length == 1240)
+    let split = CaptureBounds.splitDividerPlan([(2560, nil), (1920, nil)])
+    precondition(split.count == 3 && split.length == 920)
+    let mixed = CaptureBounds.splitDividerPlan([(1512, 670), (3840, nil)])
+    precondition(mixed == CaptureBounds.splitDividerPlan([(3840, nil), (1512, 670)]))
+    precondition(mixed.length + 16 <= 670 && CGFloat(mixed.count) * (mixed.length + 16) >= 3760)
     // The notched display can hide the pocket even when its slot is clear.
     let notch = CGRect(x: 828, y: 939, width: 668, height: 28)
     let pocket = CGRect(x: 832, y: 929, width: 35, height: 38)

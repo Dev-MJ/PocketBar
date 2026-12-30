@@ -1,6 +1,97 @@
 import Cocoa
 
 extension PocketBar {
+  // Use our own status items so this test never moves another app's icon.
+  func testHiddenSelection() {
+    hidden = HiddenSelection()
+    Task { @MainActor in
+      func settle() async { try? await Task.sleep(nanoseconds: 900_000_000) }
+      await settle()
+      fold(configure: true)
+      await settle()
+      guard extras.count == 1, let list = preferences.contentView?.subviews
+        .compactMap({ $0 as? NSScrollView }).first,
+        let checkbox = list.documentView?.subviews.compactMap({ $0 as? NSButton })
+          .first(where: { $0.identifier?.rawValue == extras[0].key }),
+        checkbox.state == .off else { exit(81) }
+      @MainActor func showsMoveHint(_ expected: Bool) -> Bool {
+        guard let root = preferences.contentView,
+          let scroll = root.subviews.compactMap({ $0 as? NSScrollView }).first,
+          let rows = scroll.documentView?.subviews,
+          let done = root.subviews.flatMap({ $0.subviews }).compactMap({ $0 as? NSButton })
+            .first(where: { $0.action == #selector(preview) })
+        else { return false }
+        let hints = rows.compactMap { $0 as? NSTextField }.filter { $0.stringValue == L("hide.move") }
+        return (hints.count == (expected ? 1 : 0))
+          && rows.contains(where: { $0 is NSBox }) == expected
+          && rows.compactMap({ $0 as? NSSegmentedControl }).first?.isHidden == expected
+          && done.isEnabled != expected
+      }
+      guard showsMoveHint(true) else { exit(86) }
+      preview()
+      guard preferences.isVisible, !scanning, !folded else { exit(87) }
+      checkbox.performClick(nil)
+      guard hidden.keys == [extras[0].key], showsMoveHint(false) else { exit(82) }
+      preview()
+      @MainActor func waitForTransition() async {
+        var covers = 0, pulses = 0
+        for _ in 0..<60 {
+          covers = max(covers, reveal.foldCoverCount)
+          pulses = max(pulses, reveal.pulseCount)
+          if !reveal.holdingFold && dividerSettled() { break }
+          try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        NSLog("Fold covers=%d pulses=%d released=%d folded=%d frames=%@",
+          covers, pulses, reveal.holdingFold ? 0 : 1, folded ? 1 : 0,
+          String(describing: dividerWindows.map(\.frame)))
+        if CommandLine.arguments.contains("--verify-covers") {
+          guard covers == NSScreen.screens.count, !reveal.holdingFold, reveal.pulseCount == 0,
+            pulses == (NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : covers)
+          else { exit(90) }
+        }
+      }
+      await waitForTransition()
+      guard dividerSettled() else { exit(83) }
+      await settle()
+      guard !reveal.holdingFold, presenting else { exit(88) }
+      dismissGroups(animated: false)
+      let additional = NSStatusBar.system.statusItem(withLength: 24)
+      additional.button?.title = "◇"
+      await settle()
+      scheduleHiddenCheck()
+      try? await Task.sleep(nanoseconds: 3_000_000_000)
+      guard !folded, marker.length == 12, extras.count == 2,
+        hidden.keys.count == 1, additional.button?.window?.occlusionState.contains(.visible) == true
+      else { exit(84) }
+      NSStatusBar.system.removeStatusItem(additional)
+      await settle()
+      fold()
+      await waitForTransition()
+      guard dividerSettled() else { exit(85) }
+      unfoldTemporarily(animated: false)
+      guard !reveal.holdingFold, !placingSpacers, spacers.isEmpty else { exit(89) }
+      if CommandLine.arguments.contains("--verify-covers") {
+        await settle()
+        fold()
+        for _ in 0..<50 {
+          if reveal.holdingFold { break }
+          try? await Task.sleep(nanoseconds: 40_000_000)
+        }
+        guard reveal.holdingFold else { exit(91) }
+        displayChanged()
+        guard !reveal.holdingFold && reveal.pulseCount == 0 else { exit(92) }
+        unfoldTemporarily(animated: false)
+        await settle()
+        guard !folded && !placingSpacers && !reveal.holdingFold && spacers.isEmpty,
+          marker.length == 12, sample?.button?.window?.occlusionState.contains(.visible) == true
+        else { exit(93) }
+        NSLog("Interrupted fold restored all slots")
+      }
+      NSLog("Selection and late arrival passed")
+      NSApp.terminate(nil)
+    }
+  }
+
   // Force a missed first crop of our own fixture, then exercise both the
   // AX retry and temporary slot compression on the connected display.
   func testRecovery() {
@@ -111,12 +202,21 @@ extension PocketBar {
     }
   }
 
+  // macOS 27 retains the last origin of an occluded status window even
+  // after its width changes. Check adjacency before widening in placeNeighbor,
+  // and verify the live slots and actual sample visibility after settlement.
+  func settledDividerFrames(before button: CGRect) -> Bool {
+    let visible = dividerWindows.filter { $0.occlusionState.contains(.visible) }
+    let slots = dividerPlan.count == 1 ? dividerWindows : visible
+    return !placingSpacers && CaptureBounds.adjacent(slots.map(\.frame), before: button)
+  }
+
   private func dividerSettled() -> Bool {
-    guard folded, sample?.button?.window?.occlusionState.contains(.visible) == false,
+    guard folded, !reveal.holdingFold, sample?.button?.window?.occlusionState.contains(.visible) == false,
       let button = toggle.button?.window, button.occlusionState.contains(.visible),
       dividerWindows.count == dividerPlan.count, marker.length == dividerPlan.length
     else { return false }
-    return CaptureBounds.adjacent(dividerWindows.map(\.frame), before: button.frame)
+    return settledDividerFrames(before: button.frame)
   }
 
   private func checkDivider(cleanup: () -> Void) {
@@ -137,7 +237,12 @@ extension PocketBar {
       print("setup", self.panel.contentSize)
       guard self.panel.contentSize.width > 180, self.panel.contentSize.height > 75 else { exit(7) }
       self.fold()
-      self.after(0.85) {
+      self.after(0.85) { waitForDivider(30) }
+      func waitForDivider(_ attempts: Int) {
+        if attempts > 0 && !self.dividerSettled() {
+          self.after(0.15) { waitForDivider(attempts - 1) }
+          return
+        }
         print(
           "items", self.extras.map { $0.x }, "hidden",
           self.sample?.button?.window?.occlusionState.contains(.visible) == false)

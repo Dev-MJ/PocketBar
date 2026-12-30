@@ -15,7 +15,11 @@
 "collapse" = "收合 PocketBar";
 "settings.title" = "PocketBar 設定";
 "location" = "圖示顯示位置";
-"location.tip" = "按住 ⌘ 鍵將圖示拖到 │ 左側，列表會自動更新。";
+"location.tip" = "勾選要隱藏的圖示。按住 ⌘ 拖曳要保持顯示的圖示。";
+"hide.blocked" = "收合前，請將反白的 %ld 個圖示移到選單列中 │ 的右側。";
+"hide.move" = "移到 │ 右側 →";
+"hide.review" = "收合前，請在 │ 左側只保留已勾選的圖示。";
+"hide.item" = "隱藏 %@";
 "location.access" = "請在下方的「權限設定」中允許輔助使用，以查看圖示列表。";
 "access.enabled" = "已允許輔助使用。";
 "location.empty" = "分隔線左側還沒有圖示。";

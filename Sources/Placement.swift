@@ -364,7 +364,13 @@ extension PocketBar {
       root.addArrangedSubview(label)
     }
     text(L("location"), heading: true)
+    let blocked = extras.indices.filter { !hidden.keys.contains(extras[$0].key) }
     text(L("location.tip"))
+    if !blocked.isEmpty {
+      let warning = NSTextField(labelWithString: L("hide.blocked", blocked.count))
+      warning.font = .systemFont(ofSize: 13, weight: .semibold)
+      root.addArrangedSubview(warning)
+    }
     accessTimer?.invalidate()
     let access = AXIsProcessTrusted()
     let capture = CGPreflightScreenCaptureAccess()
@@ -401,7 +407,26 @@ extension PocketBar {
       let list = NSView(frame: NSRect(x: 0, y: 0, width: 456, height: height))
       for (i, item) in extras.enumerated() {
         let y = height - 44 * (i + 1)
-        let preview = NSImageView(frame: NSRect(x: 0, y: y + 7, width: 50, height: 30))
+        let needsMove = !hidden.keys.contains(item.key)
+        if needsMove {
+          let highlight = NSBox(frame: NSRect(x: 0, y: y + 2, width: 456, height: 40))
+          highlight.boxType = .custom
+          highlight.cornerRadius = 8
+          highlight.fillColor = NSColor.systemOrange.withAlphaComponent(0.14)
+          highlight.borderColor = NSColor.systemOrange.withAlphaComponent(0.55)
+          highlight.borderWidth = 1
+          highlight.setAccessibilityElement(false)
+          list.addSubview(highlight)
+        }
+        let checkbox = NSButton(
+          checkboxWithTitle: "", target: self, action: #selector(setHidden(_:)))
+        checkbox.identifier = NSUserInterfaceItemIdentifier(item.key)
+        checkbox.state = needsMove ? .off : .on
+        checkbox.toolTip = L("hide.item", item.name)
+        checkbox.setAccessibilityLabel(checkbox.toolTip)
+        checkbox.frame = NSRect(x: 7, y: y + 11, width: 22, height: 22)
+        list.addSubview(checkbox)
+        let preview = NSImageView(frame: NSRect(x: 26, y: y + 7, width: 50, height: 30))
         preview.image = item.extraBarImage(mode: iconTintMode)
         preview.contentTintColor = item.extraBarTintColor(
           mode: iconTintMode, customColor: iconTintColor)
@@ -410,7 +435,7 @@ extension PocketBar {
         let name = NSTextField(labelWithString: item.name)
         name.lineBreakMode = .byTruncatingTail
         name.toolTip = item.name
-        name.frame = NSRect(x: 58, y: y + 11, width: 0, height: 21)
+        name.frame = NSRect(x: 84, y: y + 11, width: 0, height: 21)
         list.addSubview(name)
         let control = NSSegmentedControl(
           labels: [L("extra"), L("inline")], trackingMode: .selectOne, target: self,
@@ -421,7 +446,16 @@ extension PocketBar {
         let width = max(168, ceil(control.fittingSize.width))
         control.frame = NSRect(x: 448 - width, y: CGFloat(y + 8), width: width, height: 28)
         name.frame.size.width = control.frame.minX - name.frame.minX - 6
+        control.isHidden = needsMove
         list.addSubview(control)
+        if needsMove {
+          let move = NSTextField(labelWithString: L("hide.move"))
+          move.font = .systemFont(ofSize: 12, weight: .semibold)
+          move.alignment = .right
+          move.frame = NSRect(x: control.frame.minX, y: CGFloat(y + 13), width: width - 4, height: 18)
+          move.setAccessibilityLabel(item.name + " " + L("hide.move"))
+          list.addSubview(move)
+        }
       }
       scroll.documentView = list
       scroll.widthAnchor.constraint(equalToConstant: 480).isActive = true
@@ -477,6 +511,8 @@ extension PocketBar {
     saved.textColor = .secondaryLabelColor
     actions.addArrangedSubview(saved)
     let done = NSButton(title: L("preview"), target: self, action: #selector(preview))
+    done.isEnabled = blocked.isEmpty && !extras.isEmpty && (access || testing)
+    if !blocked.isEmpty { done.toolTip = L("hide.review") }
     done.keyEquivalent = "\r"
     actions.addArrangedSubview(done)
     root.addArrangedSubview(actions)
@@ -489,6 +525,10 @@ extension PocketBar {
       list.scroll(
         NSPoint(
           x: 0, y: max(0, list.frame.height - scroll.contentView.bounds.height - scrollOffset)))
+      if !refresh, let first = blocked.first {
+        list.scrollToVisible(NSRect(x: 0, y: list.frame.height - CGFloat(first + 1) * 44,
+          width: 1, height: 44))
+      }
     }
     if refresh {
       w.setFrameTopLeftPoint(NSPoint(x: w.frame.minX, y: oldTop))
@@ -511,6 +551,9 @@ extension PocketBar {
   }
 
   @objc func preview() {
+    if preferences.isVisible && extras.contains(where: { !hidden.keys.contains($0.key) }) {
+      return
+    }
     returnToFolded = false
     stopWatchingSettings()
     preferences.orderOut(nil)

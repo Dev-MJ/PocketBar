@@ -15,7 +15,11 @@
 "collapse" = "收起 PocketBar";
 "settings.title" = "PocketBar 设置";
 "location" = "图标显示位置";
-"location.tip" = "按住 ⌘ 键将图标拖到 │ 左侧，列表会自动更新。";
+"location.tip" = "勾选要隐藏的图标。按住 ⌘ 拖动要保持显示的图标。";
+"hide.blocked" = "收起前，请将高亮的 %ld 个图标移到菜单栏中 │ 的右侧。";
+"hide.move" = "移到 │ 右侧 →";
+"hide.review" = "收起前，请在 │ 左侧只保留已勾选的图标。";
+"hide.item" = "隐藏 %@";
 "location.access" = "请在下方的“权限设置”中允许辅助功能以查看图标列表。";
 "access.enabled" = "已允许辅助功能。";
 "location.empty" = "分隔线左侧还没有图标。";

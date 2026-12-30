@@ -49,6 +49,8 @@ final class NotchPocket {
     panel.contentView = button
   }
 
+  var visibleFrame: CGRect? { panel.isVisible ? panel.frame : nil }
+
   var menuAnchor: NSView? {
     NSApp.currentEvent?.window === panel ? panel.contentView : nil
   }

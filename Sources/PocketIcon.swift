@@ -40,6 +40,30 @@ final class PocketIcon {
     syncUpdateDot(on: button)
   }
 
+  // Fallback for a denied or timed-out screen capture. Never change the
+  // button's intrinsic size or replace its accessibility and click targets.
+  func setVerifying(_ verifying: Bool, on button: NSStatusBarButton?) {
+    guard let button else { return }
+    let key = "PocketBar.verifying"
+    if !verifying || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      button.layer?.removeAnimation(forKey: key)
+      return
+    }
+    button.wantsLayer = true
+    button.layer?.add(Self.pulse(from: 1, to: 0.32), forKey: key)
+  }
+
+  static func pulse(from: CGFloat, to: CGFloat) -> CABasicAnimation {
+    let pulse = CABasicAnimation(keyPath: "opacity")
+    pulse.fromValue = from
+    pulse.toValue = to
+    pulse.duration = 0.36
+    pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    pulse.autoreverses = true
+    pulse.repeatCount = .infinity
+    return pulse
+  }
+
   func setUpdateAvailable(_ available: Bool, on button: NSStatusBarButton) {
     updateAvailable = available
     syncUpdateDot(on: button)

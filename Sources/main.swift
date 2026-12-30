@@ -21,6 +21,8 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var settingsTimer: Timer?
   var refreshID: UUID?
   var dragMonitor: Any?
+  var hidden = HiddenSelection(UserDefaults.standard.stringArray(forKey: "hiddenItemKeys") ?? [])
+  var layoutCheck: DispatchWorkItem?
   var menuKeys = Set(UserDefaults.standard.stringArray(forKey: "menuKeys") ?? [])
   var hits = [Int: CGRect]()
   var presenting = false
@@ -70,9 +72,14 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   #endif
 
   var spacers = [NSStatusItem]()
+  var lastNeighborPosition: CGFloat?
   var dividerEpoch = 0
   var targetPlan: CaptureBounds.DividerPlan?
-  var placingSpacers = false
+  var placingSpacers = false {
+    didSet {
+      pocketIcon.setVerifying(placingSpacers && !reveal.holdingFold, on: toggle.button)
+    }
+  }
   var expandSettleUntil: TimeInterval = 0
 
   func configureDivider(_ item: NSStatusItem) {
@@ -97,6 +104,15 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       toggle.autosaveName = "Pocket"
       marker.autosaveName = "Boundary"
     }
+    knownNotchHiddenKeys = hidden.keys
+    #if !UX_TEST
+      NSWorkspace.shared.notificationCenter.addObserver(
+        self, selector: #selector(appLaunched(_:)),
+        name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(scheduleHiddenCheck),
+        name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    #endif
     let restoreFold = UserDefaults.standard.bool(forKey: "folded")
     // Marker reserves space only. Outside-click monitors handle dismissal.
     configureDivider(marker)
@@ -141,6 +157,10 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         sample?.button?.title = "△"
         sample?.button?.target = self
         sample?.button?.action = #selector(didPress)
+        if CommandLine.arguments.contains("--selection-test") {
+          testHiddenSelection()
+          return
+        }
         if CommandLine.arguments.contains("--recovery-test") {
           testRecovery()
           return
@@ -214,6 +234,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   }
 
   @objc func displayChanged() {
+    reveal.cancelFold()
     displayRefresh?.cancel()
     notchPocket.update(toggle.button)
     let work = DispatchWorkItem { [weak self] in
@@ -271,7 +292,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
-  func unfoldTemporarily() {
+  func unfoldTemporarily(animated: Bool = true) {
+    layoutCheck?.cancel()
+    layoutCheck = nil
     cancelAutoFoldTimer()
     pendingPreview?.cancel()
     pendingPreview = nil
@@ -279,7 +302,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     pendingFold?.cancel()
     pendingFold = nil
     restoreCaptureSlots()
-    let shouldReveal = folded && !revealing && !testing
+    let shouldReveal = animated && folded && !revealing && !testing
     dismissGroups(animated: false)
     if shouldReveal { reveal.play(anchor: toggle.button?.window, items: extras, opening: true) }
     endReveal()
@@ -441,32 +464,70 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
             self.showSettings()
             return
           }
+          // The first AX read just after closing Settings can be empty.
+          if items.isEmpty && canRead && !self.hidden.keys.isEmpty && attempt < 2 {
+            self.scanning = false
+            retry()
+            return
+          }
+          #if UX_TEST
+            // Existing layout fixtures use the entire test region.
+            if !CommandLine.arguments.contains("--selection-test") {
+              self.hidden = HiddenSelection(items.map(\.key))
+            }
+          #endif
+          let keys = items.map(\.key)
+          guard self.hidden.permits(keys, trusted: isCheck || AXIsProcessTrusted()),
+            canRead, Set(localLeft.map(\.key)).isSubset(of: Set(keys))
+          else {
+            self.scanning = false
+            self.saveFoldedState()
+            self.update()
+            // A new icon can arrive between the last Settings refresh and Preview.
+            if preview && canRead && items.contains(where: { !self.hidden.keys.contains($0.key) }) {
+              self.showSettings()
+            } else {
+              self.show(canRead ? L("hide.review") : L("access.required"))
+            }
+            return
+          }
           if !notchObscured {
             self.knownNotchHiddenKeys = Set(items.map(\.key))
           }
-          self.scanning = false
-          if !isCheck { self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge) }
-          self.scannedWithAccess = canRead
-          self.scannedWithCapture = canCapture
-          self.folded = true
-          self.update()
-          if !isCheck {
-            let width = max(
-              110, anchor.frame.minX - (items.first?.x ?? (anchor.frame.minX - 440)) + 36)
-            self.reveal.prepare(anchor: anchor, divider: edge, width: width) {
-              self.folded && !self.presenting && !self.revealing && ticket == self.generation
+          func commitFold() {
+            self.scanning = false
+            if !isCheck && !self.reveal.holdingFold {
+              self.reveal.play(anchor: anchor, items: items, opening: false, edge: edge)
+            }
+            self.scannedWithAccess = canRead
+            self.scannedWithCapture = canCapture
+            self.folded = true
+            self.update()
+            if !isCheck {
+              let width = max(
+                110, anchor.frame.minX - (items.first?.x ?? (anchor.frame.minX - 440)) + 36)
+              self.reveal.prepare(anchor: anchor, divider: edge, width: width) {
+                self.folded && !self.presenting && !self.revealing && ticket == self.generation
+              }
+              self.reconcileFoldedItems(
+                ticket: ticket, menuY: bounds.minY, maxWidth: bounds.width,
+                rightSnapshots: rightSnapshots, previewAfter: preview && notchObscured,
+                recover: notchObscured)
+            }
+            if preview && !notchObscured {
+              if self.placingSpacers {
+                self.pendingPreviewTicket = ticket
+              } else {
+                self.schedulePreview(ticket: ticket, delay: 0.55)
+              }
             }
           }
-          if notchObscured {
-            self.reconcileFoldedNotchItems(
-              ticket: ticket, menuY: bounds.minY, maxWidth: bounds.width,
-              rightSnapshots: rightSnapshots, previewAfter: preview)
-          } else if preview {
-            if self.placingSpacers {
-              self.pendingPreviewTicket = ticket
-            } else {
-              self.schedulePreview(ticket: ticket, delay: 0.55)
-            }
+          if canCapture {
+            self.reveal.holdForFold(
+              anchor: anchor, leftmost: items.first?.x ?? edge.minX,
+              replica: self.notchPocket.visibleFrame, valid: stable, ready: commitFold)
+          } else {
+            commitFold()
           }
         }
         if isCheck {
@@ -509,13 +570,19 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   // notch, macOS 26 MenuBarAgent can temporarily reorder a left-of-divider item
   // to the right of the notch until collapsed. Once collapsed, scan off-screen
   // items strictly left of the divider to recover the exact hidden list.
-  private func reconcileFoldedNotchItems(
+  private func reconcileFoldedItems(
     ticket: Int, menuY: CGFloat, maxWidth: CGFloat,
-    rightSnapshots: [String: (NSImage, Bool)], previewAfter: Bool
+    rightSnapshots: [String: (NSImage, Bool)], previewAfter: Bool, recover: Bool
   ) {
     after(0.18) {
-      guard self.folded, self.generation == ticket,
-        let divider = self.marker.button?.window?.frame,
+      guard self.folded, self.generation == ticket else { return }
+      if self.placingSpacers {
+        self.reconcileFoldedItems(
+          ticket: ticket, menuY: menuY, maxWidth: maxWidth, rightSnapshots: rightSnapshots,
+          previewAfter: previewAfter, recover: recover)
+        return
+      }
+      guard let divider = self.marker.button?.window?.frame,
         divider.width > 100
       else {
         if previewAfter && self.folded && self.generation == ticket {
@@ -530,8 +597,16 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       DispatchQueue.global(qos: .userInitiated).async {
         let offscreen = Extra.scanOffscreen(apps, before: limit, menuY: menuY, maxWidth: maxWidth)
         DispatchQueue.main.async {
-          guard self.folded, self.generation == ticket else { return }
-          if !offscreen.isEmpty {
+          guard self.folded, self.generation == ticket, !self.revealing else { return }
+          if !AXIsProcessTrusted() || (!offscreen.isEmpty &&
+            !self.hidden.permits(offscreen.map(\.key), trusted: true))
+          {
+            self.unfoldTemporarily(animated: false)
+            self.saveFoldedState()
+            self.show(L("hide.review"))
+            return
+          }
+          if recover && !offscreen.isEmpty {
             let existingByKey = Dictionary(
               self.extras.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
             let merged: [Extra] = offscreen.map { item in
@@ -574,6 +649,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   @objc private func didWake() {
     guard !testing else { return }
+    scheduleHiddenCheck()
     updateChecker.checkIfStale(currentVersion: currentAppVersion) { [weak self] info in
       self?.applyAvailableUpdate(info)
     }
@@ -658,6 +734,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
       fold()
     } else if optionClick {
       expand()
+    } else if placingSpacers {
+      // A click during verification should not open a strip at a trial position.
+      pendingPreviewTicket = generation
     } else if closingGroups {
       presentGroups()
     } else if presenting || panel.isShown {
@@ -724,6 +803,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         setupAccess()
       }
       label(L("setup.button"))
+      action(L("settings"), #selector(settings))
     } else if !testing && !AXIsProcessTrusted() {
       setupAccess()
     } else if extras.isEmpty {
