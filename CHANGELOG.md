@@ -2,23 +2,10 @@
 
 ## Unreleased
 
-- Anchor inline menu bar items directly left of the collapsed divider when always-visible items sit between the divider and Pocket so external displays keep their full inline budget without widening Pocket or displacing icons on notched displays, and make the entire `NotchPocket` hit box clickable.
-- Recover status items (such as wide multi-bar meters like RunCat) that macOS 26 temporarily reorders to the right of a notch-obscured divider when opening Settings or folding on a notched display, open Settings on the active menu bar display, and preserve full-alpha icon snapshots across display switches.
-- Replace multi-spacer folding with a single off-screen divider (`length = 10000`) so folding and expanding happen in one instant step across notched, wide, and multi-display menu bars without icons drifting left or rebuilding on display switches.
-- Capture status bar icons via window-filtered `ScreenCaptureKit` over a transparent background so desktop wallpaper never bleeds through the translucent menu bar into captured icons.
-- Keep the pocket clickable beside the notch when `Expand All` pushes both Pocket and an adjacent wide item behind the notch while leaving vacant menu bar space.
-- Automatically re-fold after `Expand All` using the configured auto-collapse delay once the pointer leaves the menu bar.
-- Defer rapid re-folds until expand finishes settling, support Option-click and deduplicate double-delivered clicks on inactive displays, and refresh the notched pocket overlay across divider transitions.
-- Use the native menu bar transition on notched and multi-display setups so captured icons do not appear over the originals when expanding or folding.
-- Keep the pocket at its normal width while folding and follow its hidden slot as macOS moves the icons beside the notch.
-- Remove the 48-spacer limit that left icons visible on a wide external display when the notched display had room for only narrow spacers.
-- Fix a build 7 issue that left 18 icons visible on each of two external displays after folding. macOS saved the divider position at 732 pt, while its measured distance from the right edge was 580 pt. Two placement attempts landed in the same gap, so PocketBar stopped searching early and discarded all 36 spacers.
-- Try the saved position first and verify that all spacers sit together beside the divider before saving the folded state. If placement fails, show the original icons and keep the previous preference.
-- Add `--saved-position-test` to the UI suite to repeat folding with the saved positions that reproduced the issue.
-- Keep the pocket clickable on a notched display when macOS hides its button and leaves the original slot empty after expanding.
-
 ## 0.0.5
 
+- Build 8 uses a single off-screen divider for faster folding and expanding across wide, notched, and multiple displays. It fixes icons remaining visible after folding, keeps the pocket clickable near the notch, and restores automatic folding after Expand All.
+- Capture menu bar icons with transparent backgrounds and retain their opacity when switching displays. Open Settings on the active menu bar display.
 - Build 7 improves multi-display divider sizing and settled spacer placement across wide, mixed-size, and notched menu bars.
 - Build 6 fixes icons remaining visible on wide and mixed-size displays. Folding now uses adjacent temporary spacers sized for the narrowest menu bar.
 - Install PocketBar from the PocketBar repository on Apple Silicon Macs running macOS 26 or later.
