@@ -1,6 +1,6 @@
 cask "pocketbar" do
-  version "0.0.6,9"
-  sha256 "ceae0a3fef9dbc49287e4903a37bdb871c4ac06be82695d79951a966ad131bcc"
+  version "0.0.7,10"
+  sha256 "f268c22d405f0c7ef789c0ed0bb7a9b75f30bcce63795ae840666a75080f63ec"
 
   url "https://github.com/Dev-MJ/PocketBar/releases/download/v#{version.csv.first}/PocketBar-#{version.csv.first}-macOS-arm64.zip?build=#{version.csv.second}"
   name "PocketBar"
