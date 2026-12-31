@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.0.7
+
+- Pre-restore hidden menu bar items behind per-display covers when opening PocketBar so dynamic menus and popups open immediately on screen without exposing the original icons.
+- Track floating popup windows to auto-hide PocketBar without moving the original item, avoid live popups on reopen, and keep native menus above PocketBar.
+- Skip wallpaper composite fallback on inactive mirrored captures.
+- Show the current app version in the Settings window footer.
+
 ## 0.0.6
 
 - Choose which icons to hide in Settings. After upgrading from 0.0.5 or earlier, make this selection once. PocketBar keeps the menu bar expanded if it detects an unchecked icon in the hidden area.
