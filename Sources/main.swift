@@ -28,6 +28,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   var presenting = false
   var groupScreen: CGRect?
   var trackingMenu = false
+  var activeMenuPID: pid_t?
+  var popupFrames = [CGWindowID: CGRect]()
+  var shiftedPanelOrigin: (origin: CGPoint, until: TimeInterval)?
   var clickMonitors = [Any]()
   var collapseTimer: Timer?
   var autoFoldTimer: Timer?
@@ -229,7 +232,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   }
 
   @objc private func spaceChanged() {
-    if presenting || closingGroups { dismissGroups(animated: false) }
+    if presenting || closingGroups || !popupFrames.isEmpty { dismissGroups(animated: false) }
     displayChanged()
   }
 
@@ -240,7 +243,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let work = DispatchWorkItem { [weak self] in
       guard let self, let button = self.toggle.button, let anchor = button.window,
         let screen = anchor.screen else { return }
-      if (self.presenting || self.closingGroups), self.groupScreen != screen.frame {
+      if let groupScreen = self.groupScreen, groupScreen != screen.frame {
         self.dismissGroups(animated: false)
       }
       self.pocketPress.sync()
@@ -265,12 +268,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
   func update() {
     updateToggle()
     notchPocket.update(toggle.button)
-    blankSpace.active = folded && !revealing
+    blankSpace.active = folded
     marker.button?.title = folded ? "" : "│"
     marker.button?.window?.ignoresMouseEvents = true
     marker.button?.isHidden = folded
     marker.button?.toolTip = folded ? nil : L("divider.tip")
-    if folded && !revealing {
+    if folded {
       resize()
     } else {
       resetDividers()
@@ -305,7 +308,6 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     let shouldReveal = animated && folded && !revealing && !testing
     dismissGroups(animated: false)
     if shouldReveal { reveal.play(anchor: toggle.button?.window, items: extras, opening: true) }
-    endReveal()
     generation += 1
     panel.close()
     scanning = false
@@ -504,8 +506,12 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
             self.folded = true
             self.update()
             if !isCheck {
-              let width = max(
-                110, anchor.frame.minX - (items.first?.x ?? (anchor.frame.minX - 440)) + 36)
+              // AX icon widths omit the gaps between slots. Measure the full
+              // span on the display that supplied the captures.
+              let left = items.compactMap(\.captureRect).map(\.minX).min()
+              let span = left.map { captureArea.maxX - $0 }
+                ?? (anchor.frame.minX - (items.first?.x ?? anchor.frame.minX))
+              let width = max(110, span + 48)
               self.reveal.prepare(anchor: anchor, divider: edge, width: width) {
                 self.folded && !self.presenting && !self.revealing && ticket == self.generation
               }
@@ -637,7 +643,7 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
     }
   }
 
-  private var currentAppVersion: String {
+  var currentAppVersion: String {
     Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
   }
 
@@ -724,9 +730,6 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
         autoFoldActive = true
         restartAutoFoldTimer()
       }
-    } else if revealing {
-      endReveal()
-      dismissGroups()
     } else if scanning {
       return
     } else if !folded {
@@ -760,18 +763,9 @@ final class PocketBar: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWin
 
   @objc func quit() { NSApp.terminate(nil) }
 
-  func endReveal() {
-    if revealing {
-      generation += 1
-      revealing = false
-      update()
-      reveal.finishMenu()
-      restartCollapseTimer()
-    }
-  }
-
   func show(_ message: String? = nil) {
     guard let button = toggle.button else { return }
+    shiftedPanelOrigin = nil
     panel.behavior = presenting ? .applicationDefined : .transient
     let stack = NSStackView()
     stack.orientation = .vertical

@@ -12,9 +12,11 @@ if pgrep -x PocketBar >/dev/null; then
 fi
 modes=("${1:---ux-test}")
 if [[ "$modes[1]" == --all ]]; then
-  modes=(--selection-test --login-test --saved-position-test --recovery-test --layout-test --ux-test --menu-test --window --hover-test --refresh-test)
+  modes=(--selection-test --login-test --saved-position-test --recovery-test --layout-test --ux-test --menu-test --window --popup-menu --hover-test --refresh-test)
 elif [[ "$modes[1]" == --menu-test && "${2:-}" == --window ]]; then
   modes=(--window)
+elif [[ "$modes[1]" == --menu-test && "${2:-}" == --popup-menu ]]; then
+  modes=(--popup-menu)
 fi
 for mode in "${modes[@]}"; do
   args=("$mode")
@@ -27,6 +29,7 @@ for mode in "${modes[@]}"; do
     --ux-test) end="UX return" ;;
     --menu-test) end="menu cases complete" ;;
     --window) args=(--menu-test --window); end="menu cases complete" ;;
+    --popup-menu) args=(--menu-test --popup-menu); end="menu cases complete" ;;
     --hover-test) end="outside click open=0 panel=0 inline=0 folded=1" ;;
     --refresh-test) end="refresh stopped=1" ;;
     *) echo "Unknown test $mode" >&2; exit 1 ;;
@@ -48,6 +51,7 @@ for mode in "${modes[@]}"; do
   case "$mode" in
     --menu-test) [[ $(grep -c 'fixture action received' "$log") -eq 2 ]] || exit 1 ;;
     --window) [[ $(grep -c 'fixture window' "$log") -eq 2 ]] || exit 1 ;;
+    --popup-menu) [[ $(grep -c 'fixture popup menu verified' "$log") -eq 2 ]] || exit 1 ;;
     --refresh-test)
       grep -q 'added=1' "$log" && grep -q 'unchanged view=1' "$log" && grep -q 'removed=1 preserved=1' "$log" || exit 1 ;;
   esac

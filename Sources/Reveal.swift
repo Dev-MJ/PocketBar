@@ -14,11 +14,12 @@ final class Reveal {
   private var overlay: NSPanel?
   var visibleFrame: CGRect? { overlay?.frame }
   var iconOpacities: [CGFloat] { overlay?.contentView?.subviews.map(\.alphaValue) ?? [] }
-  private var cover: NSPanel?
+  private var menuCovers = [NSPanel]()
   private var foldCovers = [NSPanel]()
   private var foldEpoch = 0
   var holdingFold: Bool { !foldCovers.isEmpty }
   #if UX_TEST
+    var menuCoverFrames: [CGRect] { menuCovers.filter(\.isVisible).map(\.frame) }
     var foldCoverCount: Int { foldCovers.count }
     var pulseCount: Int {
       foldCovers.filter { $0.contentView?.layer?.sublayers?.last?.animation(forKey: "pulse") != nil }.count
@@ -38,8 +39,6 @@ final class Reveal {
 
   func cancel() {
     epoch += 1
-    cover?.orderOut(nil)
-    cover = nil
     background = nil
   }
 
@@ -51,7 +50,8 @@ final class Reveal {
     let pocketX: CGFloat
   }
 
-  private func foldRows(anchor: NSWindow, leftmost: CGFloat, replica: CGRect?) -> [Row] {
+  private func foldRows(anchor: NSWindow, leftmost: CGFloat, replica: CGRect?,
+    activationWidth: CGFloat? = nil) -> [Row] {
     let screens = NSScreen.screens
     guard let active = anchor.screen, let top = screens.first?.frame.maxY,
       CaptureBounds.menuBar(screen: active.frame, primaryTop: top, slot: anchor.frame) != nil
@@ -98,6 +98,14 @@ final class Reveal {
       let center = replica.flatMap { region.frame.contains($0) ? $0.midX : nil }
         ?? pockets.first(where: { region.frame.contains($0) })?.midX
         ?? (anchor.frame.midX + offset)
+      if let activationWidth {
+        guard let frame = CaptureBounds.activationRegion(in: region.frame, pocketX: center,
+          pocketWidth: anchor.frame.width, hiddenWidth: activationWidth,
+          notched: screen.auxiliaryTopRightArea != nil) else { return nil }
+        var source = frame
+        source.origin.y = top - frame.maxY
+        return Row(frame: frame, source: source, pocketX: center - frame.minX)
+      }
       return Row(frame: region.frame, source: region.source, pocketX: center - region.frame.minX)
     }
   }
@@ -109,13 +117,7 @@ final class Reveal {
     let id = foldEpoch
     let rows = foldRows(anchor: anchor, leftmost: leftmost, replica: replica)
     guard !rows.isEmpty, CGPreflightScreenCaptureAccess() else { ready(); return }
-    var remaining = rows.count
-    var captures = [(Row, CGImage)]()
-    // Collect on the main queue and commit once. A slow or disconnected
-    // display must not block the others or resurrect an old capture.
-    func finish() {
-      guard remaining >= 0 else { return }
-      remaining = -1
+    captureRows(rows) { captures in
       guard valid() else { return }
       if self.foldEpoch == id {
         for (row, image) in captures {
@@ -127,6 +129,18 @@ final class Reveal {
         }
       }
       ready()
+    }
+  }
+
+  private func captureRows(_ rows: [Row], completion: @escaping ([(Row, CGImage)]) -> Void) {
+    var remaining = rows.count
+    var captures = [(Row, CGImage)]()
+    // Collect on the main queue and commit once. A slow or disconnected
+    // display must not block the others or resurrect an old capture.
+    func finish() {
+      guard remaining >= 0 else { return }
+      remaining = -1
+      completion(captures)
     }
     for row in rows {
       SCScreenshotManager.captureImage(in: row.source) { image, _ in
@@ -215,55 +229,51 @@ final class Reveal {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { captureBackground() }
   }
 
-  func finishMenu() {
-    guard let panel = cover else { return }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-      panel.orderOut(nil)
-      if self.cover === panel { self.cover = nil }
+  func finishMenu(_ completion: @escaping () -> Void) {
+    epoch += 1
+    let panels = menuCovers
+    guard !panels.isEmpty else { completion(); return }
+    // Keep the old panels above the originals until the fold animation ends.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+      for panel in panels { panel.orderOut(nil) }
+      self.menuCovers.removeAll { panels.contains($0) }
+      if self.menuCovers.isEmpty { completion() }
     }
   }
 
-  // A cached strip can include an old desktop, window edge or status icon.
-  // Sample only the area affected by the temporary status-item layout.
-  func holdForActivation(anchor: NSWindow?, ready: @escaping () -> Void) {
-    guard let anchor, let screen = anchor.screen, let primary = NSScreen.screens.first,
-      CGPreflightScreenCaptureAccess()
-    else {
-      ready()
-      return
-    }
-    let right = anchor.frame.minX
-    // The original icons slide from the spacer's off-screen position,
-    // well to the left of their final frames. Include the whole travel path.
-    let left = max(screen.frame.minX, right - revealWidth - ceil(screen.frame.width * 0.5))
-    let frame = CGRect(
-      x: left, y: anchor.frame.minY, width: right - left, height: anchor.frame.height)
-    guard !frame.isEmpty, frame.height <= 48, screen.frame.contains(frame),
-      frame.maxY == screen.frame.maxY
-    else {
-      ready()
-      return
-    }
-    let source = CGRect(
-      x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+  func holdForActivation(anchor: NSWindow, replica: CGRect?, glyph: NSImage?,
+    ready: @escaping () -> Void)
+  {
     let id = epoch
-    var pending = true
-    func finish(_ image: CGImage?) {
-      guard pending else { return }
-      pending = false
+    let rows = foldRows(anchor: anchor, leftmost: anchor.frame.minX - revealWidth,
+      replica: replica, activationWidth: revealWidth)
+    guard !rows.isEmpty else { return }
+    func install(_ captures: [(Row, CGImage)]) {
       guard self.epoch == id else { return }
-      if let image, anchor.frame.minX == right {
-        let panel = self.makePanel(image: image, frame: frame)
-        self.cover?.orderOut(nil)
-        self.cover = panel
+      for row in rows {
+        let image = captures.first { $0.0.frame == row.frame }?.1
+        let panel = self.makePanel(image: image, frame: row.frame, blendEdges: false)
+        // Block clicks on the originals underneath, even without capture access.
+        panel.ignoresMouseEvents = false
+        if image == nil {
+          panel.backgroundColor = .windowBackgroundColor
+          if row.pocketX < row.frame.width, let glyph {
+            let icon = NSImageView(image: glyph)
+            icon.frame = CGRect(x: row.pocketX - 11, y: (row.frame.height - 22) / 2,
+              width: 22, height: 22)
+            panel.contentView?.addSubview(icon)
+          }
+        }
+        self.menuCovers.append(panel)
         self.show(panel)
       }
-      ready()
+      // Let the compositor present the covers before moving any originals.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) {
+        if self.epoch == id { ready() }
+      }
     }
-    SCScreenshotManager.captureImage(in: source) { image, _ in
-      DispatchQueue.main.async { finish(image) }
-    }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { finish(nil) }
+    if CGPreflightScreenCaptureAccess() { captureRows(rows, completion: install) }
+    else { install([]) }
   }
 
   // A single captured strip cannot follow mirrored layouts or items crossing the notch.
@@ -326,7 +336,7 @@ final class Reveal {
     CATransaction.flush()
   }
 
-  private func makePanel(image: CGImage, frame: CGRect, blendEdges: Bool = true) -> NSPanel {
+  private func makePanel(image: CGImage?, frame: CGRect, blendEdges: Bool = true) -> NSPanel {
     let panel = MenuStripPanel(
       contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
       defer: false)

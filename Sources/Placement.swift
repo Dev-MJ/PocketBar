@@ -18,7 +18,7 @@ extension PocketBar {
   // Other status items (for example a changing clock) can move our slot
   // after expansion. Keep the strip beside the native pocket glyph.
   @objc func alignInlineBar() {
-    guard presenting, let bar = inlineBar, let slot = toggle.button?.window,
+    guard presenting, !revealing, let bar = inlineBar, let slot = toggle.button?.window,
       let screen = slot.screen, slot.frame.maxY == screen.frame.maxY,
       screen.frame.contains(slot.frame)
     else { return }
@@ -30,16 +30,37 @@ extension PocketBar {
     guard !presenting, folded, let button = toggle.button,
       let anchor = button.window, let screen = anchor.screen
     else { return }
-    presenting = true
-    groupScreen = screen.frame
-    updateToggle()
     if closingGroups {
+      presenting = true
+      groupScreen = screen.frame
+      updateToggle()
       closingGroups = false
       transition.run(opening: true)
       observeOutsideClicks()
       restartCollapseTimer()
       return
     }
+    prunePopups()
+    let sameScreen = groupScreen == screen.frame
+    if !popupFrames.isEmpty || (revealing && sameScreen) {
+      presenting = true
+      groupScreen = screen.frame
+      updateToggle()
+      // Reuse the covered row. Reserving the slots again would move live popups.
+      if hits.count < extras.count {
+        show()
+        if !popupFrames.isEmpty { avoidPopups(on: screen) }
+      }
+      inlineBar?.orderFrontRegardless()
+      restartCollapseTimer()
+      return
+    }
+    if revealing {
+      dismissGroups(animated: false)
+    }
+    presenting = true
+    groupScreen = screen.frame
+    updateToggle()
     // The status slot may still be shrinking after a close. The press surface
     // stays on the pocket glyph throughout that animation.
     let glyph = pocketPress.window
@@ -113,6 +134,7 @@ extension PocketBar {
       bar.setFrame(frame, display: false)
       inlineBar = bar
     }
+    prepareActivation(anchor: anchor)
     if extras.isEmpty || hits.count < extras.count { show() }
     transition.iconDelay = inlineWidth > 0 ? 0.55 : 0
     transition.attach(
@@ -121,6 +143,24 @@ extension PocketBar {
     inlineBar?.orderFrontRegardless()
     observeOutsideClicks()
     restartCollapseTimer()
+  }
+
+  private func avoidPopups(on screen: NSScreen) {
+    shiftedPanelOrigin = nil
+    guard let window = panel.contentViewController?.view.window else { return }
+    let frame = window.frame
+    let occupied = popupFrames.values
+    guard occupied.contains(where: { $0.intersects(frame) }) else { return }
+    for popup in occupied {
+      for x in [popup.maxX + 6, popup.minX - frame.width - 6] {
+        let candidate = frame.offsetBy(dx: x - frame.minX, dy: 0)
+        if screen.frame.contains(candidate), !occupied.contains(where: { $0.intersects(candidate) }) {
+          shiftedPanelOrigin = (frame.origin, CACurrentMediaTime() + 0.45)
+          window.setFrameOrigin(candidate.origin)
+          return
+        }
+      }
+    }
   }
 
   private func observeOutsideClicks() {
@@ -162,7 +202,7 @@ extension PocketBar {
   func restartCollapseTimer() {
     collapseTimer?.invalidate()
     collapseTimer = nil
-    guard presenting, collapseSeconds > 0, !trackingMenu, !revealing else { return }
+    guard presenting, collapseSeconds > 0, !trackingMenu else { return }
     // MenuBarAgent hosts the status button separately from our panels.
     // Use screen coordinates so the spaces between buttons count as well.
     var outsideSince: TimeInterval?
@@ -172,7 +212,7 @@ extension PocketBar {
         timer.invalidate()
         return
       }
-      if self.trackingMenu || self.revealing || self.pointerOverGroups() {
+      if self.trackingMenu || self.pointerOverGroups() {
         outsideSince = nil
         return
       }
@@ -202,6 +242,11 @@ extension PocketBar {
         x: bar.frame.maxX, y: bar.frame.minY,
         width: slot.frame.minX - bar.frame.maxX, height: bar.frame.height)
       if NSMouseInRect(point, bridge, false) { return true }
+    }
+    if let pid = activeMenuPID {
+      let frames = activeMenuFrames(for: pid)
+      if frames.contains(where: { NSMouseInRect(point, $0, false) }) { return true }
+      if frames.isEmpty { activeMenuPID = nil }
     }
     return false
   }
@@ -281,13 +326,34 @@ extension PocketBar {
     }
   }
 
-  func dismissGroups(animated: Bool = true) {
+  func dismissGroups() {
+    activeMenuPID = nil
+    shiftedPanelOrigin = nil
+    if popupFrames.isEmpty {
+      dismissGroups(animated: true)
+    } else {
+      // Only hide the list. A live popup still owns the status item position.
+      presenting = false
+      collapseTimer?.invalidate()
+      transition.reset()
+      inlineBar?.orderOut(nil)
+      panel.close()
+      updateToggle()
+    }
+  }
+
+  func dismissGroups(animated: Bool) {
     if closingGroups && animated { return }
     for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
     clickMonitors.removeAll()
     collapseTimer?.invalidate()
     collapseTimer = nil
     let animate = presenting && animated
+    if presenting || !popupFrames.isEmpty { generation += 1 }
+    popupFrames.removeAll()
+    activeMenuPID = nil
+    shiftedPanelOrigin = nil
+    trackingMenu = false
     presenting = false
     update()
     if animate {
@@ -299,6 +365,7 @@ extension PocketBar {
   }
 
   private func finishClosingGroups() {
+    endReveal()
     groupScreen = nil
     closingGroups = false
     hits.removeAll()
@@ -319,7 +386,8 @@ extension PocketBar {
   }
 
   func popoverDidClose(_ notification: Notification) {
-    if presenting { dismissGroups(animated: false) }
+    guard presenting, !trackingMenu else { return }
+    if popupFrames.isEmpty { dismissGroups(animated: false) } else { dismissGroups() }
   }
 
   @objc func settings() {
@@ -505,6 +573,10 @@ extension PocketBar {
     permissions.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
     permissions.imagePosition = .imageTrailing
     actions.addArrangedSubview(permissions)
+    let version = NSTextField(labelWithString: "v\(currentAppVersion)")
+    version.font = .systemFont(ofSize: 11)
+    version.textColor = .secondaryLabelColor
+    actions.addArrangedSubview(version)
     actions.addArrangedSubview(NSView())
     let saved = NSTextField(labelWithString: L("saved"))
     saved.font = .systemFont(ofSize: 11)

@@ -285,17 +285,25 @@ extension PocketBar {
         self.after(0.35) {
           print("bar", self.panel.contentSize)
           guard self.panel.isShown, self.panel.contentSize.height >= 34 else { exit(3) }
+          let covers = self.reveal.menuCoverFrames
+          guard self.revealing, let sample = self.sample?.button?.window,
+            covers.contains(where: { $0.contains(sample.frame) })
+          else {
+            print("Uncovered sample", self.sample?.button?.window?.frame as Any, covers)
+            exit(93)
+          }
           let button = NSButton()
           button.tag = 0
           self.activate(button)
           self.after(0.8) {
             print("action received", self.pressed)
-            guard self.pressed, !self.revealing, self.presenting, self.inlineBar?.isVisible == true,
+            guard self.pressed, self.revealing, self.presenting, self.inlineBar?.isVisible == true,
               self.panel.isShown
             else { exit(5) }
-            self.endReveal()
+            self.dismissGroups(animated: false)
             self.after(0.4) {
-              guard self.sample?.button?.window?.occlusionState.contains(.visible) == false else {
+              guard !self.revealing, self.reveal.menuCoverFrames.isEmpty,
+                self.sample?.button?.window?.occlusionState.contains(.visible) == false else {
                 exit(6)
               }
               let frame = self.toggle.button!.window!.frame

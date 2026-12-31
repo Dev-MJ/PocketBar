@@ -8,6 +8,7 @@ final class PocketPress: NSView {
   private let surface = MenuStripPanel(
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
     backing: .buffered, defer: false)
+  var pinned = false
   private var normalWidth: CGFloat = 0
   private var resizingFrom: CGPoint?
   var reservedWidth: CGFloat = 0 {
@@ -114,6 +115,7 @@ final class PocketPress: NSView {
   }
 
   @objc func sync() {
+    guard !pinned else { return }
     guard let slot = button?.window, let screen = slot.screen, slot.isVisible,
       slot.frame.width > 0, slot.frame.height > 0, slot.frame.height <= 48,
       slot.frame.maxY == screen.frame.maxY, screen.frame.contains(slot.frame)

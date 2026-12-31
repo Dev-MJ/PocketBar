@@ -39,6 +39,17 @@ enum CaptureBounds {
     return (frame, CGRect(x: left, y: primaryTop - screen.maxY, width: frame.width, height: height))
   }
 
+  // A notched row can push a hidden item to the right of the pocket.
+  // Cover its former slot too, leaving the indicators to its right live.
+  static func activationRegion(in row: CGRect, pocketX: CGFloat, pocketWidth: CGFloat,
+    hiddenWidth: CGFloat, notched: Bool) -> CGRect? {
+    let edge = floor(pocketX - pocketWidth / 2)
+    let left = max(row.minX, edge - hiddenWidth)
+    let right = min(row.maxX, edge + (notched ? pocketWidth : 0))
+    guard right > left else { return nil }
+    return CGRect(x: left, y: row.minY, width: right - left, height: row.height)
+  }
+
   static func adjacent(_ frames: [CGRect], before toggle: CGRect) -> Bool {
     let sorted = frames.sorted { $0.minX < $1.minX }
     guard !sorted.isEmpty, !toggle.isEmpty, sorted.allSatisfy({

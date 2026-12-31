@@ -20,6 +20,7 @@ final class NotchPocket {
   private let panel = MenuStripPanel(
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
     backing: .buffered, defer: false)
+  var pinned = false
   private var timer: Timer?
   private var settlingUntil = TimeInterval.zero
   private weak var source: NSStatusBarButton?
@@ -84,6 +85,7 @@ final class NotchPocket {
   }
 
   private func refresh() {
+    guard !pinned else { return }
     guard let source, let button = panel.contentView as? Button,
       let screen = NSScreen.screens.first(where: { $0.auxiliaryTopRightArea != nil }),
       let area = screen.auxiliaryTopRightArea,

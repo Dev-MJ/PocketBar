@@ -104,6 +104,9 @@ struct Extra {
       return
     }
     func fallbackComposite() {
+      // Inactive mirrors can show only the wallpaper at a hidden slot.
+      // Prefer the cached glyph or app icon to a crop of that wallpaper.
+      guard !mirror else { completion(source); return }
       SCScreenshotManager.captureImage(in: strip) { image, error in
         DispatchQueue.main.async {
           if let error { NSLog("PocketBar capture failed code=%ld", (error as NSError).code) }

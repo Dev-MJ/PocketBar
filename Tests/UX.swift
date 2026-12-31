@@ -98,9 +98,9 @@ extension PocketBar {
           let probePoint = NSPoint(x: point.x + offset, y: frame.midY)
           guard let screen = current.screen,
             point.x + offset >= blankSpace.leftBoundary(on: screen),
-            dividerWindows.contains(where: {
-              !$0.frame.isEmpty && $0.frame.width > 30 && abs($0.frame.maxY - frame.maxY) <= 2
-                && $0.frame.contains(probePoint)
+            (revealing ? reveal.menuCoverFrames : dividerWindows.map(\.frame)).contains(where: {
+              !$0.isEmpty && $0.width > 30 && abs($0.maxY - frame.maxY) <= 2
+                && $0.contains(probePoint)
             })
           else {
             NSLog("No blank spacer at the test point")
@@ -137,10 +137,14 @@ extension PocketBar {
       await shot("openingMid", true)
       await wait(250)
       await shot("both", true)
-      guard panel.isShown, let bar = inlineBar,
-        let left = rightmostDivider()?.maxX,
-        bar.frame.maxX == (inlineWidth > 0 ? frame.minX : min(frame.minX, left)),
-        inlineWidth > 0 ? left <= bar.frame.minX : left >= bar.frame.maxX - 1
+      // The wide divider is compact while the groups are open. Check the
+      // original boundary and the live cover that replaced it.
+      guard panel.isShown, let bar = inlineBar, revealing,
+        bar.frame.maxX == (inlineWidth > 0 ? frame.minX : min(frame.minX, empty.maxX)),
+        reveal.menuCoverFrames.contains(where: {
+          $0.maxY == frame.maxY && $0.maxX >= bar.frame.maxX - 1
+            && $0.minX <= extras[0].rect.minX
+        })
       else { exit(44) }
       await click(heldShot: "openHeld")
       checkPress("both", "openHeld", x: 155)
@@ -182,7 +186,6 @@ extension PocketBar {
       await click()
       await wait(250)
       if presenting && !hits.isEmpty && (inlineBar?.frame.width ?? 0) < 115 {
-        guard let empty = rightmostDivider() else { exit(43) }
         await click(offset: min(blankOffset, floor(empty.maxX - point.x - 16)), heldShot: "outsideHeld")
         await wait(200)
         await shot("outside", true)
@@ -314,7 +317,11 @@ extension PocketBar {
       let dir = Bundle.main.bundleURL.deletingLastPathComponent()
       let proc = Process()
       proc.executableURL = dir.appendingPathComponent("MenuFixture")
-      if CommandLine.arguments.contains("--window") { proc.arguments = ["--window"] }
+      if CommandLine.arguments.contains("--window") {
+        proc.arguments = ["--window"]
+      } else if CommandLine.arguments.contains("--popup-menu") {
+        proc.arguments = ["--popup-menu"]
+      }
       do { try proc.run() } catch {
         NSLog("Cannot run menu fixture")
         exit(46)
@@ -365,6 +372,9 @@ extension PocketBar {
           NSLog("button missing")
           return
         }
+        let isWindowMode = CommandLine.arguments.contains("--window")
+        let isPopupMenuMode = CommandLine.arguments.contains("--popup-menu")
+        let initialPanelFrame = panel.contentViewController?.view.window?.frame
         let box = window.convertToScreen(cell.convert(cell.bounds, to: nil))
         let point = CGPoint(x: box.midX, y: base - box.midY)
         NSLog("expected center %.1f top %.1f", box.midX, box.minY - 4)
@@ -381,10 +391,12 @@ extension PocketBar {
             }
           }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.85) {
-          for key: CGKeyCode in [125, 36] {
-            for down in [true, false] {
-              CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)?.postToPid(getpid())
+        if !isPopupMenuMode {
+          DispatchQueue.global().asyncAfter(deadline: .now() + 0.85) {
+            for key: CGKeyCode in [125, 36] {
+              for down in [true, false] {
+                CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)?.postToPid(getpid())
+              }
             }
           }
         }
@@ -398,8 +410,55 @@ extension PocketBar {
         await capture(group + "Early")
         await wait(200)
         await capture(group + "Open")
-
-        await wait(500)
+        if isWindowMode {
+          guard !panel.isShown, inlineBar?.isVisible != true, revealing else { exit(94) }
+          guard let pocket = pocketPress.window?.frame,
+            let screen = toggle.button?.window?.screen,
+            let menu = CaptureBounds.menuBar(screen: screen.frame, primaryTop: base, slot: pocket),
+            let original = Extra.frame(of: extras[index].element, screen: menu)
+          else { exit(96) }
+          for opening in [true, false] {
+            for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
+              CGEvent(mouseEventSource: nil, mouseType: kind,
+                mouseCursorPosition: CGPoint(x: pocket.midX, y: base - pocket.midY),
+                mouseButton: .left)?.post(tap: .cghidEventTap)
+              await wait(25)
+            }
+            await wait(150)
+            guard panel.isShown == opening, revealing,
+              Extra.frame(of: extras[index].element, screen: menu) == original
+            else { exit(97) }
+          }
+        } else if isPopupMenuMode {
+          let menuOpen = !activeMenuFrames(for: proc.processIdentifier).isEmpty
+          guard menuOpen, presenting, popupFrames.isEmpty,
+            (group == "inline" ? inlineBar?.isVisible == true : panel.isShown),
+            let pocket = pocketPress.window?.frame
+          else { exit(98) }
+          for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: kind,
+              mouseCursorPosition: CGPoint(x: pocket.midX, y: base - pocket.midY),
+              mouseButton: .left)?.post(tap: .cghidEventTap)
+            await wait(25)
+          }
+          await wait(400)
+          guard !presenting, activeMenuFrames(for: proc.processIdentifier).isEmpty else { exit(99) }
+          for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: kind,
+              mouseCursorPosition: CGPoint(x: pocket.midX, y: base - pocket.midY),
+              mouseButton: .left)?.post(tap: .cghidEventTap)
+            await wait(25)
+          }
+          await wait(350)
+          guard presenting,
+            let reopened = panel.contentViewController?.view.window?.frame,
+            let initialPanelFrame,
+            abs(reopened.minX - initialPanelFrame.minX) <= 2
+          else { exit(100) }
+          NSLog("fixture popup menu verified")
+        } else {
+          await wait(500)
+        }
         await capture(group + "Held")
         if proc.isRunning {
           for down in [true, false] {
@@ -408,6 +467,9 @@ extension PocketBar {
           }
         }
         await wait(550)
+        if CommandLine.arguments.contains("--window") {
+          guard !presenting, !revealing else { exit(95) }
+        }
         dismissGroups(animated: false)
         await wait(400)
       }

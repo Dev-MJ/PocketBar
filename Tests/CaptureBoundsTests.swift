@@ -31,6 +31,15 @@ struct CaptureBoundsTests {
     let secondary = CaptureBounds.foldRegion(screen: screen, primaryTop: 1200, height: 30,
       rightArea: nil, leftmost: -1300)!
     precondition(secondary.source == bar && secondary.frame.maxY == screen.maxY)
+    // A promoted item can occupy the pocket slot on a notched display.
+    precondition(CaptureBounds.activationRegion(in: folded.frame, pocketX: 1092,
+      pocketWidth: 36, hiddenWidth: 740, notched: true)
+      == CGRect(x: 842, y: 944, width: 268, height: 38))
+    precondition(CaptureBounds.activationRegion(in: secondary.frame, pocketX: -200,
+      pocketWidth: 40, hiddenWidth: 740, notched: false)
+      == CGRect(x: -960, y: 970, width: 740, height: 30))
+    precondition(CaptureBounds.activationRegion(in: secondary.frame, pocketX: -1500,
+      pocketWidth: 40, hiddenWidth: 740, notched: false) == nil)
     let singleSplit = CaptureBounds.splitDividerPlan([(2560, nil)])
     precondition(singleSplit.count == 2 && singleSplit.length == 1240)
     let split = CaptureBounds.splitDividerPlan([(2560, nil), (1920, nil)])
